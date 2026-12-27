@@ -1,0 +1,14 @@
+{
+  "contract_version": "1.0",
+  "provider": "postpulse",
+  "scheduled_post_id": "",
+  "account_id": "",
+  "platform": "TIKTOK",
+  "media_path": "",
+  "scheduled_time": "",
+  "status": "accepted",
+  "post_url": "",
+  "submitted_at": "",
+  "provider_message": "",
+  "failure": null
+}

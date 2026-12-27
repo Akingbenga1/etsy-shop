@@ -1,0 +1,42 @@
+# AGENTS.md — UGC generator adapter (Higgsfield)
+
+Adapter for generating user-generated-content style ad videos via Higgsfield MCP.
+
+## Layout
+
+```
+ugc-higgsfield/
+├── AGENTS.md
+├── config/
+│   └── ugc-brief.example.json
+├── reference/
+│   ├── workflow-catalog.md
+│   └── model-selection.md
+├── templates/
+│   ├── ugc-brief.template.json
+│   └── generation-manifest.template.json
+└── output/
+    └── .gitkeep
+```
+
+## Agent skill
+
+Invoke **`ugc-higgsfield-generate`** to create UGC-style videos from a product brief.
+
+## Credentials
+
+Higgsfield account and credits are managed by the Higgsfield MCP integration — no local OAuth files. Confirm billing with `balance` or `show_plans_and_credits` before expensive runs.
+
+## Output
+
+Generated videos are returned by Higgsfield tools. A generation is complete only when its job succeeded and the resulting video is viewable.
+
+Copy [`templates/generation-manifest.template.json`](templates/generation-manifest.template.json) to `output/{date}-{slug}-manifest.json` and fill it with the returned identifiers and asset location. It must satisfy [`../contracts/publishable-media.schema.json`](../contracts/publishable-media.schema.json) before handoff.
+
+The publisher consumes the manifest rather than depending on Higgsfield-specific prompt or job state.
+
+## Defaults
+
+- Aspect ratio **9:16** for TikTok/Reels/Shorts
+- Confirm credit cost with `get_cost: true` before generating when user has not approved spend
+- Never mark a manifest `ready` until the generated video is viewable

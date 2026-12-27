@@ -1,0 +1,33 @@
+# Secrets — never commit
+.env
+.env.local
+.env.*.local
+**/credentials.local.json
+**/publish-defaults.local.json
+**/*-publish-request.local.json
+**/research-queries.local.json
+**/ugc-brief.local.json
+
+# Generated output (keep structure, ignore reports)
+etsy-research/output/*
+!etsy-research/output/.gitkeep
+ugc-higgsfield/output/*
+!ugc-higgsfield/output/.gitkeep
+tiktok-ads/output/*
+!tiktok-ads/output/.gitkeep
+
+# Large media
+tiktok-ads/assets/*
+!tiktok-ads/assets/.gitkeep
+*.mp4
+*.mov
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db

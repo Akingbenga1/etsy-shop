@@ -1,0 +1,16 @@
+{
+  "contract_version": "1.0",
+  "media_manifest_path": "path/to/publishable-media-manifest.json",
+  "account_id": "",
+  "platform": "TIKTOK",
+  "scheduled_time": "",
+  "caption": "",
+  "commercial_content": {
+    "promote_own_brand": true,
+    "paid_partnership": false
+  },
+  "user_confirmation": {
+    "confirmed": false,
+    "confirmed_at": ""
+  }
+}

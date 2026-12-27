@@ -1,0 +1,27 @@
+{
+  "contract_version": "1.0",
+  "source": {
+    "provider": "higgsfield",
+    "media_id": "",
+    "job_id": "",
+    "generation_id": ""
+  },
+  "asset": {
+    "media_type": "video",
+    "url": "",
+    "aspect_ratio": "9:16",
+    "duration_seconds": 15
+  },
+  "creative": {
+    "product_name": "",
+    "hook": "",
+    "call_to_action": "",
+    "prompt": "",
+    "model": ""
+  },
+  "verification": {
+    "status": "ready",
+    "checked_at": "",
+    "notes": ""
+  }
+}

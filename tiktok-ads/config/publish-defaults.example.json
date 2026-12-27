@@ -1,0 +1,11 @@
+{
+  "default_account_id": "",
+  "platform": "TIKTOK",
+  "allow_comments": true,
+  "allow_duet": false,
+  "allow_stitch": false,
+  "caption_template": "templates/ad-caption.template.txt",
+  "preferred_aspect_ratio": "9:16",
+  "require_user_confirmation": true,
+  "default_schedule_delay_minutes": 5
+}

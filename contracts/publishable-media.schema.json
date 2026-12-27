@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Publishable media handoff",
+  "type": "object",
+  "required": ["contract_version", "source", "asset", "verification"],
+  "properties": {
+    "contract_version": {
+      "const": "1.0"
+    },
+    "source": {
+      "type": "object",
+      "required": ["provider", "media_id"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "media_id": { "type": "string", "minLength": 1 },
+        "job_id": { "type": "string" },
+        "generation_id": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "asset": {
+      "type": "object",
+      "required": ["media_type", "aspect_ratio"],
+      "properties": {
+        "media_type": { "const": "video" },
+        "url": { "type": "string", "format": "uri" },
+        "local_path": { "type": "string" },
+        "aspect_ratio": { "type": "string" },
+        "duration_seconds": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "anyOf": [
+        { "required": ["url"] },
+        { "required": ["local_path"] }
+      ],
+      "additionalProperties": false
+    },
+    "creative": {
+      "type": "object",
+      "properties": {
+        "product_name": { "type": "string" },
+        "hook": { "type": "string" },
+        "call_to_action": { "type": "string" },
+        "prompt": { "type": "string" },
+        "model": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "verification": {
+      "type": "object",
+      "required": ["status", "checked_at"],
+      "properties": {
+        "status": { "const": "ready" },
+        "checked_at": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,11 @@
+{
+  "product_name": "{product_name}",
+  "product_description": "{product_description}",
+  "target_audience": "{target_audience}",
+  "hook": "{hook}",
+  "call_to_action": "{call_to_action}",
+  "tone": "authentic_ugc",
+  "duration_seconds": 15,
+  "aspect_ratio": "9:16",
+  "workflow": "ugc"
+}

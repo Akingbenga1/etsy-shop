@@ -1,0 +1,5 @@
+{product_name} — {hook}
+
+Shop: {shop_url}
+
+#etsy #smallbusiness #{niche_hashtag}

@@ -1,0 +1,14 @@
+{
+  "topic": "minimalist wall art prints",
+  "keywords": ["minimalist poster", "line art print", "neutral wall decor"],
+  "category_taxonomy_hint": "Home & Living > Art & Collectibles > Prints",
+  "competitors": [],
+  "research_goals": [
+    "price_range",
+    "best_sellers_patterns",
+    "title_keywords",
+    "tag_patterns",
+    "seasonality"
+  ],
+  "output_format": "markdown"
+}
