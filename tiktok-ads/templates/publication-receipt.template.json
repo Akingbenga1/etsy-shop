@@ -1,14 +1,18 @@
 {
-  "contract_version": "1.0",
+  "contract_version": "1.1",
+  "run_id": "",
+  "operation_id": "",
   "provider": "postpulse",
   "scheduled_post_id": "",
   "account_id": "",
   "platform": "TIKTOK",
   "media_path": "",
+  "media_sha256": "",
   "scheduled_time": "",
-  "status": "accepted",
+  "status": "pending",
+  "provider_status": "",
   "post_url": "",
   "submitted_at": "",
-  "provider_message": "",
+  "checked_at": "",
   "failure": null
 }

@@ -8,14 +8,14 @@ description: >-
 
 # UGC Generator (Higgsfield)
 
-Create UGC-style ad videos via Higgsfield MCP. Artifacts: [`ugc-higgsfield/`](../../ugc-higgsfield/) — read [`ugc-higgsfield/AGENTS.md`](../../ugc-higgsfield/AGENTS.md).
+Create UGC-style ad videos via Higgsfield MCP. Artifacts: [`ugc-higgsfield/`](../../../ugc-higgsfield/) — read [`ugc-higgsfield/AGENTS.md`](../../../ugc-higgsfield/AGENTS.md).
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| Product brief + optional product image | Higgsfield job completes | Viewable video + ready media manifest |
-| Missing brief fields | Clarified brief | Completed `ugc-brief.local.json` before generation |
+| Product brief + optional product image | One recorded Higgsfield job per requested generation | Viewable video + ready media manifest |
+| Missing brief fields | Clarified brief | Completed brief before generation |
 | User has not approved spend | Cost shown first | `get_cost: true` result before submit |
 
 ## Access method
@@ -26,8 +26,19 @@ Run `GetDynamicTools` pattern `higgsfield|generate_video|get_workflow_instructio
 
 ### 1. Brief
 
-Fill from user input using [`config/ugc-brief.example.json`](../../ugc-higgsfield/config/ugc-brief.example.json):
+Use the supplied run ID or create a run as described in **`shop-orchestration`**.
+
+If a research handoff exists, validate it:
+
+```bash
+python3 shared/validation.py research-brief <research-brief.json>
+```
+
+Copy its `subject` unchanged into the media manifest. Use its audience, keywords, and selected recommendation to write the creative brief.
+
+Fill from user input using [`config/ugc-brief.example.json`](../../../ugc-higgsfield/config/ugc-brief.example.json):
 - product_name, hook, target_audience, call_to_action, aspect_ratio (default **9:16**)
+- `subject`: stable product `id`, `name`, and `url`, plus `collection_url` for the shop when available
 
 ### 2. Load workflow
 
@@ -36,7 +47,7 @@ get_workflow_instructions            → live catalog
 get_workflow_instructions {workflow} → load the matching UGC/ad workflow
 ```
 
-Catalog: [`reference/workflow-catalog.md`](../../ugc-higgsfield/reference/workflow-catalog.md).
+Catalog: [`reference/workflow-catalog.md`](../../../ugc-higgsfield/reference/workflow-catalog.md).
 
 If workflow bundles a template file, use `get_workflow_bundle_file`.
 
@@ -47,11 +58,33 @@ If workflow bundles a template file, use `get_workflow_bundle_file`.
 
 ### 4. Model + cost
 
-`models_explore` recommend if needed — see [`reference/model-selection.md`](../../ugc-higgsfield/reference/model-selection.md).
+`models_explore` recommend if needed — see [`reference/model-selection.md`](../../../ugc-higgsfield/reference/model-selection.md).
 
-Preflight: `generate_video` with `get_cost: true`. Confirm with user before spending credits.
+Preflight: `generate_video` with `get_cost: true`.
 
-### 5. Generate
+### 5. Generate once
+
+Create identity and content files in the run directory:
+
+```json
+{"campaign": "<stable campaign key or run ID>", "subject_id": "<subject.id>", "variant": "default"}
+```
+
+The content file contains the complete brief, prompt, model, duration, aspect ratio, and source media identifiers.
+
+```bash
+python3 shared/workflow.py prepare --run <run-id> --kind generation --identity <generation-identity.json> --content <generation-content.json> --cost <quoted-cost> --unit credits
+```
+
+Follow the existing operation's recovery state in **`shop-orchestration`**. If a job already exists, resume polling it. If the previous submission is uncertain, inspect Higgsfield's job history for the matching request; do not generate another video until the outcome is known.
+
+Confirm with the user before spending credits, unless an approved automation policy covers the cost. Record approval, then call:
+
+```bash
+python3 shared/workflow.py begin --operation <operation-id> --content <generation-content.json>
+```
+
+Only after `submit_once`, call:
 
 ```
 generate_video {
@@ -60,27 +93,43 @@ generate_video {
 }
 ```
 
-Follow the loaded workflow's status/display instructions. Do not assume tool names or declare success from submission alone.
+Immediately save the returned job ID using `python3 shared/workflow.py update --operation <operation-id> --status submitted --data <result.json>`.
 
-Verify that the returned video is viewable and suitable for publishing (video media type, intended 9:16 ratio, expected duration).
+Follow the loaded workflow's status/display instructions. Poll with bounded waits; if the job is still running, mark the stage `waiting` and resume later. If submission times out, mark the operation `unknown`. Mark it `failed` only when Higgsfield confirms that no job was created.
 
 ### 6. Save validated handoff
 
-Copy [`templates/generation-manifest.template.json`](../../ugc-higgsfield/templates/generation-manifest.template.json) to `ugc-higgsfield/output/{date}-{slug}-manifest.json`.
+Get the manifest path:
 
-Fill `source.media_id`, job/generation identifiers, asset URL or local path, creative metadata, and `verification.checked_at`. Keep `verification.status` as `ready` only after the video is viewable.
+```bash
+python3 shared/workflow.py artifact --run <run-id> --name media.json
+```
 
-The manifest must satisfy [`contracts/publishable-media.schema.json`](../../contracts/publishable-media.schema.json). This contract allows another publishing adapter to consume the asset without understanding Higgsfield internals.
+Copy [`templates/generation-manifest.template.json`](../../../ugc-higgsfield/templates/generation-manifest.template.json) to that path. Fill `run_id`, `source`, `asset`, `subject`, and `creative`. Set `source.ai_generated` to `true`. Omit optional fields that have no value. Leave verification as `pending`.
+
+```bash
+python3 shared/validation.py publishable-media <media.json> --prepare-media
+```
+
+This checks the contract, downloads or reads the video, inspects its actual media type, aspect ratio, and duration, saves a durable copy, and records its SHA-256 checksum. Also view the video to confirm it is suitable for publishing.
+
+```bash
+python3 shared/workflow.py update --operation <operation-id> --status succeeded --data <result.json>
+python3 shared/workflow.py stage --run <run-id> --stage generation --status succeeded --artifact <media.json>
+```
+
+Include the manifest path in the operation result. The manifest must satisfy [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json).
 
 ### 7. Optional handoff
 
-Offer **`ugc-to-tiktok-pipeline`** for coordinated publication or **`tiktok-ads-upload`** for publishing only.
+If called by an orchestrating skill, return the manifest to that skill. Otherwise offer **`ugc-to-tiktok-pipeline`** or **`tiktok-ads-upload`**.
 
 ## Checklist
 
 1. Confirm Higgsfield MCP available.
 2. Complete brief — do not guess product details.
 3. Load workflow instructions before multi-step video builds.
-4. Preflight cost unless user pre-approved unlimited/credits.
-5. Verify generation is viewable before reporting success.
-6. Save a complete ready manifest for downstream publication.
+4. Preflight cost and record approval or policy authorization.
+5. Record the operation before submission and save the job ID immediately afterward.
+6. Verify generation is viewable before reporting success.
+7. Save a complete ready manifest for downstream publication.

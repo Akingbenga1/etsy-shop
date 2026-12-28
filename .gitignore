@@ -22,6 +22,9 @@ tiktok-ads/assets/*
 *.mp4
 *.mov
 
+# Persistent local agent state
+.agent-state/
+
 # Python
 __pycache__/
 *.py[cod]

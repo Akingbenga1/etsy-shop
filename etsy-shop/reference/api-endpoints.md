@@ -5,7 +5,7 @@ Base: `https://api.etsy.com/v3/application`
 ## Required headers (authenticated)
 
 ```http
-x-api-key: {ETSY_API_KEY}
+x-api-key: {ETSY_API_KEY}:{ETSY_SHARED_SECRET}
 Authorization: Bearer {ETSY_ACCESS_TOKEN}
 ```
 
@@ -64,7 +64,7 @@ POST https://api.etsy.com/v3/public/oauth/token
 
 ## Rate limits
 
-~10 requests/second per app; ~10,000/day. Back off on `429`.
+Limits are configured per application and shown in the Etsy Developer Portal. Read `x-limit-per-second`, `x-limit-per-day`, and `x-remaining-today`. On `429`, honor `retry-after` and use bounded exponential backoff.
 
 ## Docs
 

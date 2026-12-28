@@ -9,124 +9,186 @@ description: >-
 
 # TikTok Promotional Video Upload
 
-Publish promotional videos through the PostPulse REST API. Artifacts: [`tiktok-ads/`](../../tiktok-ads/) — read [`tiktok-ads/AGENTS.md`](../../tiktok-ads/AGENTS.md).
+Publish promotional videos through the PostPulse REST API. Artifacts: [`tiktok-ads/`](../../../tiktok-ads/) — read [`tiktok-ads/AGENTS.md`](../../../tiktok-ads/AGENTS.md).
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| Ready media manifest + connected TikTok account | Confirmed schedule submission | `POST /v1/posts` returns `201` with schedule `id`; a receipt is saved |
+| Ready media manifest + connected TikTok account | One recorded publication per media item and destination | PostPulse returns a schedule `id`; a receipt is saved and checked until final status |
 | No TikTok connection | Guided connection | User completes PostPulse OAuth and connects TikTok |
 | Missing or expired credentials | No silent failure | Named gap + guided OAuth or refresh |
 
 ## Access method
 
-Use the **PostPulse REST API** (base `https://api.post-pulse.com`, auth `https://auth.post-pulse.com`). Every request sends:
+Use the **PostPulse REST API** (base `https://api.post-pulse.com`, auth `https://auth.post-pulse.com`). The helper [`tiktok-ads/scripts/postpulse.py`](../../../tiktok-ads/scripts/postpulse.py) loads credentials, refreshes tokens under a lock, and sends authenticated requests without printing secrets.
 
-```http
-Authorization: Bearer {POSTPULSE_ACCESS_TOKEN}
-Content-Type: application/json
-```
-
-Credentials load from `tiktok-ads/.env.local` (copy from [`tiktok-ads/.env.example`](../../tiktok-ads/.env.example)); see [`tiktok-ads/AGENTS.md`](../../tiktok-ads/AGENTS.md). If `.env.local` is missing values, run [First-time setup](#first-time-setup). On `401`, [refresh the token](#token-refresh) and retry once. Never fall back to Higgsfield or browser automation.
+Credentials can come from secure environment variables or `tiktok-ads/.env.local` (copy from [`tiktok-ads/.env.example`](../../../tiktok-ads/.env.example)). Nonempty local values take precedence; rotated tokens persist in the shared private state directory. If credentials are missing, run [First-time setup](#first-time-setup). Never fall back to Higgsfield or browser automation.
 
 This is not the Etsy REST API and does not use `etsy-shop/` credentials.
 
 ## First-time setup
 
-1. Sign up at PostPulse and create an OAuth application in the Developer Portal to get `client_id` + `client_secret`; register a redirect URI.
-2. Authorize (user browser), then copy the `code` from the redirect:
+1. Sign up at PostPulse and create an OAuth application in the Developer Portal to get `client_id` + `client_secret`; register an HTTPS redirect URI.
+2. Run `python3 tiktok-ads/scripts/postpulse.py auth-start` and give the user the authorization URL. The request includes `offline_access`, which is required to receive a refresh token.
+3. After the user authorizes, pass the full redirect URL through standard input using a secure input mechanism:
 
-```
-GET https://auth.post-pulse.com/authorize
-  ?client_id={POSTPULSE_CLIENT_ID}
-  &response_type=code
-  &redirect_uri={POSTPULSE_REDIRECT_URI}
-  &scope=postpulse-api/accounts.read%20postpulse-api/api%20postpulse-api/media.write%20postpulse-api/posts.read%20postpulse-api/posts.write%20postpulse-api/webhooks.write
-  &state={csrf_token}
-  &audience=https://api.post-pulse.com
+```bash
+python3 tiktok-ads/scripts/postpulse.py auth-complete
 ```
 
-3. Exchange the code for tokens:
+The helper verifies the random state and ten-minute expiration, exchanges the code, and saves the tokens privately.
 
-```http
-POST https://auth.post-pulse.com/oauth/token
-Content-Type: application/json
-
-{
-  "grant_type": "authorization_code",
-  "client_id": "{POSTPULSE_CLIENT_ID}",
-  "client_secret": "{POSTPULSE_CLIENT_SECRET}",
-  "code": "{authorization_code}",
-  "redirect_uri": "{POSTPULSE_REDIRECT_URI}"
-}
-```
-
-4. Persist `access_token`, `refresh_token`, and expiry to `tiktok-ads/.env.local`.
+Existing connections authorized without `offline_access` must authorize again once.
 
 ## Token refresh
 
-On `401` or expired `POSTPULSE_TOKEN_EXPIRES_AT`:
+The helper refreshes tokens automatically before expiry and once after a `401`. To refresh explicitly:
 
-```http
-POST https://auth.post-pulse.com/oauth/token
-Content-Type: application/json
-
-{ "grant_type": "refresh_token", "client_id": "{POSTPULSE_CLIENT_ID}", "client_secret": "{POSTPULSE_CLIENT_SECRET}", "refresh_token": "{POSTPULSE_REFRESH_TOKEN}" }
+```bash
+python3 tiktok-ads/scripts/postpulse.py refresh
 ```
 
-Update `.env.local` and retry once.
+PostPulse rotates refresh tokens. Reusing an old refresh token revokes the token chain, so always use the helper. Refresh tokens expire after seven days without use or one year after the original login.
 
 ## Workflow
 
 ### 1. Account
 
-```
-GET /v1/accounts → filter platform TIKTOK → note socialMediaAccountId (id)
+Use the supplied run ID or create a run as described in **`shop-orchestration`**.
+
+```bash
+python3 tiktok-ads/scripts/postpulse.py accounts
 ```
 
-If no TikTok account is returned:
-- User completes PostPulse OAuth and connects TikTok in PostPulse
-- Re-run `GET /v1/accounts`
-- Save the selected non-secret `id` as `default_account_id` in `tiktok-ads/config/publish-defaults.local.json` (optional)
+Filter for platform `TIKTOK` and use the numeric `id` as `socialMediaAccountId`. Stop if `needsReauthorization` is true. If `attentionKind` is set, resolve the reported issue before publishing.
+
+If no TikTok account is returned, ask the user to connect TikTok in PostPulse and check again. Save an optional default as `default_account_id` in `tiktok-ads/config/publish-defaults.local.json`.
 
 ### 2. Validate and ingest video
 
-Require a manifest satisfying [`contracts/publishable-media.schema.json`](../../contracts/publishable-media.schema.json) with `verification.status: "ready"`.
-
-- Public URL: pass it directly as an `attachmentPaths` entry (PostPulse imports it), or import first via `POST /v1/media/upload/import` and poll `GET /v1/media/upload/import/{id}` until `state: "READY"`, then use the returned `s3Key`.
-- Local file: `POST /v1/media/upload` (multipart) for small files, or `POST /v1/media/upload/urls` → PUT bytes → confirm for large files; use the returned `path`/`key`.
-
-Do not pass Higgsfield media IDs to PostPulse; upload or import the actual media.
-
-### 3. Confirm and schedule
-
-```
-GET /v1/accounts   → choose TikTok socialMediaAccountId
-media upload/import → obtain s3 key or use a public URL
-user confirms       → account, video, caption, schedule, disclosure
-POST /v1/posts      → publications[].platformSettings.type "TIK_TOK" + posts[].attachmentPaths + scheduledTime
+```bash
+python3 shared/validation.py publishable-media <media.json>
 ```
 
-Copy [`tiktok-ads/config/publish-request.example.json`](../../tiktok-ads/config/publish-request.example.json) to a local request file. Use an ISO-8601 `scheduledTime`, including for an immediate post.
+Require `verification.status: "ready"`. For a legacy manifest, create a new manifest in the current format, fill the missing product and provenance fields, and run the validator with `--prepare-media`.
 
-TikTok `platformSettings` supports `title`, `privacyLevel`, `disableDuet`, `disableComments`, `disableStitch`, `brandContent`, `brandOrganic`, `hasUsageConfirmation`. Record `promote_own_brand: true` for content promoting the user's Etsy shop and set the matching disclosure flags; never silently omit a required disclosure.
+Before uploading, check existing operations and receipts for the same media checksum and destination. Also inspect legacy receipts in `tiktok-ads/output/` when migrating older work.
 
-Caption template: [`tiktok-ads/templates/ad-caption.template.txt`](../../tiktok-ads/templates/ad-caption.template.txt).
+Upload the durable local copy:
 
-Full endpoint order: [`tiktok-ads/reference/publish-workflow.md`](../../tiktok-ads/reference/publish-workflow.md).
+```bash
+python3 tiktok-ads/scripts/postpulse.py upload <asset.local_path>
+```
 
-### 4. Persist and verify
+Alternatively, import an HTTPS URL with `python3 tiktok-ads/scripts/postpulse.py import-url <url>`. Save the returned attachment in the run directory and reuse it if the run resumes.
 
-Create `tiktok-ads/output/{date}-{slug}-receipt.json` from [`publication-receipt.template.json`](../../tiktok-ads/templates/publication-receipt.template.json). Save the schedule `id` and complete provider response immediately.
+### 3. Prepare and approve publication
 
-`overallStatus: SCHEDULED` means accepted, not live. Report `accepted/scheduled`, not `live`, unless a `post.completed` webhook or a visible TikTok post confirms it.
+Create `publication-identity.json`:
+
+```json
+{"destination": "tiktok:<numeric-account-id>", "media_sha256": "<asset.sha256>"}
+```
+
+Create `publication-content.json`:
+
+```json
+{
+  "destination": "tiktok:<numeric-account-id>",
+  "draft": false,
+  "disclosures_complete": true,
+  "manifest_path": "<absolute path to media.json>",
+  "media_sha256": "<asset.sha256>",
+  "payload": {
+    "scheduledTime": "<future ISO 8601 time with timezone>",
+    "isDraft": false,
+    "publications": [
+      {
+        "socialMediaAccountId": 123,
+        "platformSettings": {
+          "type": "TIK_TOK",
+          "privacyLevel": "PUBLIC_TO_EVERYONE",
+          "disableDuet": true,
+          "disableComments": false,
+          "disableStitch": true,
+          "brandContent": false,
+          "brandOrganic": true,
+          "aiContent": true,
+          "hasUsageConfirmation": true
+        },
+        "posts": [
+          {
+            "content": "<caption>",
+            "attachmentPaths": ["<uploaded attachment>"]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Replace all placeholders and use the actual numeric account ID. Set `brandOrganic` when promoting the user's own shop and `brandContent` for paid partnerships. Set `aiContent` from `source.ai_generated`. Apply publishing defaults from [`config/publish-defaults.example.json`](../../../tiktok-ads/config/publish-defaults.example.json), overridden by local defaults.
+
+Use [`templates/ad-caption.template.txt`](../../../tiktok-ads/templates/ad-caption.template.txt). Fill `shop_url` from `subject.collection_url`, falling back to `subject.url`. Resolve every placeholder before approval.
+
+```bash
+python3 shared/workflow.py prepare --run <run-id> --kind publication --identity <publication-identity.json> --content <publication-content.json>
+```
+
+If the operation already exists, inspect it and reuse or resume it. If its content differs from the requested publication, do not assume the existing publication satisfies the new request.
+
+Show the user the target account, video, caption, scheduled time, and disclosures. Record explicit approval:
+
+```bash
+python3 shared/workflow.py approve --operation <operation-id> --content <publication-content.json> --user-confirmed
+```
+
+An approved automation policy can authorize publication instead. In draft mode, set both `draft` and `payload.isDraft` to `true`.
+
+### 4. Submit and record
+
+```bash
+python3 tiktok-ads/scripts/postpulse.py publish --operation <operation-id>
+```
+
+The helper revalidates media and approval, records submission intent, sends one request, and saves the receipt. Any successful 2xx response containing a schedule ID is accepted; PostPulse currently returns `200 OK`.
+
+If the outcome is uncertain:
+
+```bash
+python3 tiktok-ads/scripts/postpulse.py reconcile --operation <operation-id>
+```
+
+Never blindly resubmit an uncertain publication. If reconciliation cannot establish the outcome, ask the user to check PostPulse.
+
+### 5. Confirm publication
+
+```bash
+python3 tiktok-ads/scripts/postpulse.py check --operation <operation-id>
+```
+
+This reads `GET /v1/posts/{id}` and updates the operation and receipt. Poll with bounded backoff when the scheduled time has arrived. If the post is scheduled later, mark the publication stage `waiting` and check on the next run.
+
+- `COMPLETED`: published; save the returned permalink.
+- `SCHEDULED`, `AWAITING_MEDIA`, `IN_PROGRESS`: pending.
+- `DRAFT`: draft saved; not published.
+- `MEDIA_IMPORT_FAILED`: report the error and repair the existing schedule with `PATCH /v1/posts/{id}` after approval.
+- `FAILED` or `PARTIALLY_COMPLETED`: report the error and mark the stage failed.
+
+A webhook can trigger an immediate check, but verify its authentication according to [PostPulse webhooks](https://post-pulse.com/webhooks) and confirm the current state through the API.
+
+Record the receipt with `python3 shared/workflow.py stage --run <run-id> --stage publication --status <status> --artifact <receipt.json>`.
+
+Full endpoint order: [`tiktok-ads/reference/publish-workflow.md`](../../../tiktok-ads/reference/publish-workflow.md).
 
 ## Checklist
 
-1. Confirm `tiktok-ads/.env.local` has a valid `POSTPULSE_ACCESS_TOKEN` (refresh on `401`).
-2. Verify a TikTok `socialMediaAccountId` via `GET /v1/accounts`.
-3. Validate the ready media manifest and upload/import it into PostPulse storage.
-4. Confirm target account, caption, scheduled time, and disclosure with user.
-5. Call `POST /v1/posts` once and persist the returned schedule `id`/response.
-6. Report accepted schedule honestly; verify live status only when webhook/post evidence exists.
+1. Confirm PostPulse credentials are available without printing them.
+2. Verify the TikTok account and its authorization status.
+3. Validate the ready media manifest and upload or import it.
+4. Check for an existing publication of the same media to the same destination.
+5. Confirm target account, caption, scheduled time, and disclosures, or apply an approved policy.
+6. Submit through the publishing helper and save the receipt.
+7. Report the post as live only after confirming publication.

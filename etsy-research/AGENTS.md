@@ -7,6 +7,7 @@ Adapter for trend and competitor research on Etsy. Read-only research — separa
 ```
 etsy-research/
 ├── AGENTS.md
+├── .env.example
 ├── config/
 │   └── research-queries.example.json
 ├── reference/
@@ -14,24 +15,28 @@ etsy-research/
 │   └── metrics-glossary.md
 ├── scripts/
 │   └── fetch_taxonomy.py
+├── templates/
+│   └── research-brief.template.json
 └── output/
     └── .gitkeep
 ```
 
 ## Agent skill
 
-Invoke **`etsy-market-research`** to run keyword, category, or competitor research and produce a report in `output/`.
+Invoke **`etsy-market-research`** to run keyword, category, or competitor research and produce a report and a structured research brief.
 
 ## Credentials
 
 | Source | Credentials | When |
 |--------|-------------|------|
-| Public taxonomy API | Optional `ETSY_API_KEY` in `etsy-research/.env.local` | Category tree only |
+| Taxonomy API | `ETSY_API_KEY` and `ETSY_SHARED_SECRET` in `etsy-research/.env.local` or the environment | Category tree |
 | Authenticated shop data | Use `etsy-store-connect` skill separately | Your own shop metrics |
 | Browser / web search | None | Marketplace search, trends, competitors |
 
-Copy `config/research-queries.example.json` → `config/research-queries.local.json` for saved keyword sets.
+Nonempty local values override environment values. Copy `config/research-queries.example.json` → `config/research-queries.local.json` for saved keyword sets.
 
 ## Output
 
-Reports go to `output/` as `{date}-{topic}-research.md`. Do not commit `.local` config or secrets.
+Get unique output paths from `python3 shared/workflow.py artifact --run <run-id> --name <filename>`. Save `research-report.md` and, for a handoff, `research-brief.json` conforming to [`contracts/research-brief.schema.json`](../contracts/research-brief.schema.json).
+
+The adapter's `output/` directory remains available for legacy reports and imported data. Do not commit `.local` config or secrets.

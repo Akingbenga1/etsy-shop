@@ -4,7 +4,7 @@ Project-level instructions for AI agents working in this repository.
 
 ## What this repo is
 
-A multi-adapter workspace for Etsy shop operations, market research, UGC ad creation, and TikTok publishing. Each adapter is independent; shared logic stays domain-neutral.
+A skill-based, directory-driven workspace for AI agent orchestration of Etsy shop operations, market research, UGC ad creation, and TikTok publishing. The agent coordinates the skills in `.cursor/skills/`; small helper scripts provide validation, credential handling, and persistent state. Each adapter is independent; shared logic stays domain-neutral.
 
 ## Project structure
 
@@ -12,10 +12,13 @@ A multi-adapter workspace for Etsy shop operations, market research, UGC ad crea
 .
 ├── AGENTS.md
 ├── .gitignore
+├── .cursor/skills/      # agent workflows and orchestration
 ├── contracts/           # domain-neutral adapter handoff schemas
+├── shared/              # domain-neutral state, storage, and validation helpers
+├── tests/               # offline tests
 ├── etsy-shop/           # store connect (OAuth, listings)
 ├── etsy-research/       # market trends & keyword research
-├── ugc-higgsfield/    # UGC video generation (Higgsfield)
+├── ugc-higgsfield/      # UGC video generation (Higgsfield)
 └── tiktok-ads/          # promotional TikTok post publish
 ```
 
@@ -28,9 +31,9 @@ A multi-adapter workspace for Etsy shop operations, market research, UGC ad crea
 | [`ugc-higgsfield/`](ugc-higgsfield/) | `ugc-higgsfield-generate` | AI UGC ad videos |
 | [`tiktok-ads/`](tiktok-ads/) | `tiktok-ads-upload` | Publish promotional posts via PostPulse |
 
-Cross-adapter workflow: **`ugc-to-tiktok-pipeline`** generates a Higgsfield video, hands it off through [`contracts/publishable-media.schema.json`](contracts/publishable-media.schema.json), then publishes and verifies it on TikTok.
+Cross-adapter workflow: **`shop-orchestration`** coordinates research, generation, and publishing. **`ugc-to-tiktok-pipeline`** generates a Higgsfield video, hands it off through [`contracts/publishable-media.schema.json`](contracts/publishable-media.schema.json), then publishes and verifies it on TikTok.
 
-Each adapter has its own [`AGENTS.md`](etsy-shop/AGENTS.md) with layout and credential rules.
+Each adapter has its own `AGENTS.md` with layout and credential rules.
 
 ## Typical pipeline
 
@@ -40,11 +43,12 @@ etsy-market-research → ugc-higgsfield-generate → tiktok-ads-upload
                               ugc-to-tiktok-pipeline
 ```
 
-Research informs creative; UGC produces video; TikTok skill publishes an organic promotional post. Paid TikTok Ads Manager campaigns are not part of this pipeline.
+Research produces [`contracts/research-brief.schema.json`](contracts/research-brief.schema.json); UGC produces video; TikTok skill publishes an organic promotional post and verifies its final status. Paid TikTok Ads Manager campaigns are not part of this pipeline.
 
 ## Agent configuration
 
 - **This file (`AGENTS.md`)** — project orientation. Loaded at session start.
+- Follow **`shop-orchestration`** for persistent runs, approvals, retries, and duplicate prevention.
 
 ## Design contract (mandatory)
 
@@ -58,17 +62,24 @@ Before feature discussions or code changes, apply abstract-outcome framing:
 ## Conventions
 
 - Minimize scope — smallest correct change; match existing patterns.
+- Keep orchestration in agent skills; add helper scripts only for operations that need deterministic execution.
 - Do not commit unless explicitly asked.
 - Do not create markdown docs the user did not request.
 - Responses should be a list of statements; each statement no more than three sentences, unless the user asks to expand.
 
 ## Commands
 
+Use Python 3.10 or later. Media verification also requires FFmpeg's `ffprobe`.
+
 ```bash
-python etsy-shop/scripts/refresh_token.py         # renew Etsy access token
-python etsy-shop/scripts/refresh_token.py --stay-on  # keep Etsy access token fresh
-python etsy-shop/scripts/verify_connection.py     # Etsy store connection
-python etsy-research/scripts/fetch_taxonomy.py    # category taxonomy
+python3 shared/workflow.py storage                         # show persistent state location
+python3 shared/workflow.py run-list --open                 # list unfinished runs
+python3 etsy-shop/scripts/oauth_connect.py start           # begin Etsy authorization
+python3 etsy-shop/scripts/refresh_token.py --if-needed     # renew Etsy access token if needed
+python3 etsy-shop/scripts/verify_connection.py             # Etsy store connection
+python3 etsy-research/scripts/fetch_taxonomy.py            # save complete category taxonomy
+python3 shared/validation.py publishable-media <file>      # validate media handoff
+python3 -m unittest discover -s tests -v                   # offline tests
 ```
 
 ## When stuck

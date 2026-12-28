@@ -1,0 +1,16 @@
+{
+  "contract_version": "1.0",
+  "run_id": "",
+  "created_at": "",
+  "topic": "",
+  "subject": {
+    "id": "",
+    "name": "",
+    "url": ""
+  },
+  "audience": "",
+  "keywords": [],
+  "findings": [],
+  "recommendations": [],
+  "limitations": []
+}

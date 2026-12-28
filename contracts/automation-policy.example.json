@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "id": "replace-with-policy-id",
+  "expires_at": "",
+  "approved_by_user": false,
+  "generation": {
+    "mode": "manual",
+    "unit": "credits",
+    "max_per_operation": 0,
+    "max_per_day": 0
+  },
+  "publication": {
+    "mode": "manual",
+    "allowed_destinations": []
+  }
+}

@@ -13,6 +13,8 @@ etsy-shop/
 ├── reference/
 │   └── api-endpoints.md
 └── scripts/
+    ├── oauth_connect.py
+    ├── oauth_callback_server.py
     ├── oauth_pkce.py
     ├── oauth_store.py
     ├── refresh_token.py
@@ -21,9 +23,7 @@ etsy-shop/
 
 ## Agent skill
 
-Workflow instructions for connecting and viewing listings live in the project skill **`etsy-store-connect`**. Invoke that skill by name or by asking to view Etsy listings.
-
-This folder holds the **implementation artifacts** the skill references (templates, scripts, API notes).
+Workflow instructions for connecting and viewing listings live in the project skill **`etsy-store-connect`**.
 
 ## Credentials (Twelve-Factor)
 
@@ -34,26 +34,29 @@ This folder holds the **implementation artifacts** the skill references (templat
 | `config/credentials.example.json` | Yes | JSON schema template |
 | `config/credentials.local.json` | No | Alternative local secrets store |
 
-Load order for scripts: `etsy-shop/.env.local` → `etsy-shop/config/credentials.local.json` → process environment.
+Load nonempty values per field in this order: `etsy-shop/.env.local` → `etsy-shop/config/credentials.local.json` → process environment. Load each set of tokens together from one source.
+
+Rotated tokens are saved atomically under a lock in the private state directory shown by `python3 shared/workflow.py storage`. If a local credential file exists, the updated tokens are also mirrored there. Newly supplied credentials replace a previously saved grant.
 
 ## Token refresh
 
 ```bash
-python etsy-shop/scripts/refresh_token.py
-python etsy-shop/scripts/refresh_token.py --if-needed
-python etsy-shop/scripts/refresh_token.py --stay-on
+python3 etsy-shop/scripts/refresh_token.py
+python3 etsy-shop/scripts/refresh_token.py --if-needed
+python3 etsy-shop/scripts/refresh_token.py --stay-on
 ```
 
-The refresh script exchanges `ETSY_REFRESH_TOKEN` for a new access token and writes it back to `.env.local` or `credentials.local.json`. `verify_connection.py` refreshes once automatically on expiry or `401`. `--stay-on` keeps renewing before expiry until you stop it.
+`verify_connection.py` refreshes automatically on expiry or `401`. Scheduled agents should use `--if-needed` at the beginning of a run.
 
 ## Verification
 
 ```bash
-python etsy-shop/scripts/verify_connection.py
+python3 etsy-shop/scripts/verify_connection.py
+python3 etsy-shop/scripts/verify_connection.py --list-listings
 ```
 
 Exit code `0` with shop name and listing count means the adapter is connected.
 
 ## API surface
 
-Etsy Open API v3 only. Details: [`reference/api-endpoints.md`](reference/api-endpoints.md).
+Etsy Open API v3 only. Every API request uses `x-api-key: {ETSY_API_KEY}:{ETSY_SHARED_SECRET}`. Details: [`reference/api-endpoints.md`](reference/api-endpoints.md).
