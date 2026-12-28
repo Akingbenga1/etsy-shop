@@ -38,7 +38,7 @@ Higgsfield must not connect TikTok or hold TikTok publication state. PostPulse m
 
 ## Phase 1 — Generate
 
-Follow **`ugc-higgsfield-generate`** with the run ID. Reuse an existing completed generation when resuming.
+Follow **`ugc-higgsfield-generate`** with the run ID. Reuse an existing completed generation when resuming. After one requested clip is viewable, hand that clip forward. Do not start a replacement generation or quality retry unless the user asks.
 
 Validate the resulting manifest:
 
@@ -74,6 +74,7 @@ Check the result using `python3 tiktok-ads/scripts/postpulse.py check --operatio
 | Failure | Resume point |
 |---------|--------------|
 | Generation failed or uncertain | Inspect the recorded generation operation and provider job before any retry |
+| A requested clip already completed | Use that clip; do not generate a replacement unless the user asks |
 | Manifest invalid | Repair manifest; do not regenerate if asset is valid |
 | TikTok absent from PostPulse accounts | Connect it in PostPulse; retain manifest |
 | PostPulse rejects media | Re-upload from manifest URL/file and update the prepared publication |

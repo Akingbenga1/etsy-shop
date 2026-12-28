@@ -105,7 +105,7 @@ python3 shared/workflow.py update --operation <operation-id> --status submitted 
 | `rejected` | Report the provider failure; do not automatically repeat |
 | `cancelled` | Stop |
 
-If a provider confirms that a failed attempt had no effect, mark it `failed` with `--confirmed-no-effect --note <reason>`. Add `--release-cost` only if the provider also confirms there was no charge. Retry generation with `begin --retry`; retry publication with the publishing helper's `--retry`. To revise failed content, use `prepare --revise-failed`.
+If a provider confirms that a failed attempt had no effect, mark it `failed` with `--confirmed-no-effect --note <reason>`. Add `--release-cost` only if the provider also confirms there was no charge. Retry generation with `begin --retry` only when no completed clip exists for that requested generation. If a requested clip already completed and is viewable, reuse it and do not start a replacement generation unless the user asks. Retry publication with the publishing helper's `--retry`. To revise failed content, use `prepare --revise-failed`.
 
 Before the first operation after upgrading, inspect legacy files in each adapter's `output/` directory and check the relevant provider for matching existing work. If a legacy result matches, stop and reuse it rather than creating a duplicate.
 

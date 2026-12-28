@@ -41,4 +41,5 @@ The publisher consumes the manifest without depending on Higgsfield-specific pro
 
 - Aspect ratio **9:16** for TikTok/Reels/Shorts
 - Confirm credit cost with `get_cost: true` before generating; require user approval or a valid approved spending policy
+- After a requested clip job produces a viewable video, use that clip. Do not generate a replacement or quality retry unless the user asks.
 - Start manifests as `pending`; mark them `ready` only after verifying the video
