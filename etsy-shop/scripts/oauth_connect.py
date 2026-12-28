@@ -118,7 +118,9 @@ def complete(redirect_input: str | None = None) -> int:
         session = load_session()
         supplied = urllib.parse.urlparse(redirect_input.strip())
         expected = urllib.parse.urlparse(session["redirect_uri"])
-        if (supplied.scheme, supplied.netloc, supplied.path) != (expected.scheme, expected.netloc, expected.path):
+        supplied_origin = (supplied.scheme.lower(), supplied.netloc.lower(), supplied.path or "/")
+        expected_origin = (expected.scheme.lower(), expected.netloc.lower(), expected.path or "/")
+        if supplied_origin != expected_origin:
             raise ValueError("The supplied URL does not match the registered redirect URI.")
         capture(supplied.query)
 

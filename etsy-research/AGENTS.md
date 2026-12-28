@@ -16,6 +16,7 @@ etsy-research/
 ├── scripts/
 │   └── fetch_taxonomy.py
 ├── templates/
+│   ├── product-discovery.template.json
 │   └── research-brief.template.json
 └── output/
     └── .gitkeep
@@ -23,7 +24,7 @@ etsy-research/
 
 ## Agent skill
 
-Invoke **`etsy-market-research`** to run keyword, category, or competitor research and produce a report and a structured research brief.
+Invoke **`etsy-market-research`** to discover candidate products when none was named, or to run keyword, category, or competitor research and produce a report and a structured research brief.
 
 ## Credentials
 
@@ -37,6 +38,6 @@ Nonempty local values override environment values. Copy `config/research-queries
 
 ## Output
 
-Get unique output paths from `python3 shared/workflow.py artifact --run <run-id> --name <filename>`. Save `research-report.md` and, for a handoff, `research-brief.json` conforming to [`contracts/research-brief.schema.json`](../contracts/research-brief.schema.json).
+Get unique output paths from `python3 shared/workflow.py artifact --run <run-id> --name <filename>`. Save `research-report.md` and `research-brief.json` conforming to [`contracts/research-brief.schema.json`](../contracts/research-brief.schema.json). Use `status: "discovery"` for a shortlist and `status: "ready"` only after a product is chosen.
 
 The adapter's `output/` directory remains available for legacy reports and imported data. Do not commit `.local` config or secrets.
