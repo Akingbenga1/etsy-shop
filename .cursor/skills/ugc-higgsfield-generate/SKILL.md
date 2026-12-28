@@ -15,7 +15,7 @@ Create UGC-style ad videos via Higgsfield MCP. Artifacts: [`ugc-higgsfield/`](..
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
 | Product brief + optional product image | One recorded Higgsfield job per requested generation | Viewable video + ready media manifest |
-| A requested clip job has already produced a viewable video | That completed clip is the deliverable | No replacement generation or quality retry unless the user asks |
+| A UGC video has already been generated and is viewable | The first completed video is the deliverable | No retry unless a human approves after a detailed explanation of why. Automated runs never retry and hand that video to publication immediately. |
 | Missing brief fields | Clarified brief | Completed brief before generation |
 | User has not approved spend | Cost shown first | `get_cost: true` result before submit |
 
@@ -98,7 +98,17 @@ Immediately save the returned job ID using `python3 shared/workflow.py update --
 
 Follow the loaded workflow's status/display instructions. Poll with bounded waits; if the job is still running, mark the stage `waiting` and resume later. If submission times out, mark the operation `unknown`. Mark it `failed` only when Higgsfield confirms that no job was created.
 
-When a requested clip job completes and the video is viewable, use that clip. Do not start another generation, quality retry, or replacement clip for visual defects, continuity issues, or preference. A new generation starts only when the user explicitly asks for one. Inspection still confirms the file is viewable and matches the media contract before handoff.
+When one UGC video has been generated and is viewable, use that first video. Do not start another generation, quality retry, or replacement clip for visual defects, continuity issues, or preference.
+
+A retry after that first video is forbidden unless both of these happen, in order:
+1. Give a detailed explanation of why the existing video cannot be used.
+2. A human explicitly approves that retry after reading the explanation.
+
+An earlier request to generate the video is not approval for a retry. Record the human approval before any replacement submission.
+
+When the run is automated or unattended, no retry is allowed at all. Use the first generated video and hand it immediately to publication.
+
+Inspection still confirms the file is viewable and matches the media contract before handoff. A failed job that produced no viewable video is not this case; recover that operation under **`shop-orchestration`** before any new submission.
 
 ### 6. Save validated handoff
 
@@ -114,7 +124,7 @@ Copy [`templates/generation-manifest.template.json`](../../../ugc-higgsfield/tem
 python3 shared/validation.py publishable-media <media.json> --prepare-media
 ```
 
-This checks the contract, downloads or reads the video, inspects its actual media type, aspect ratio, and duration, saves a durable copy, and records its SHA-256 checksum. View the completed clip to confirm it is viewable. Do not regenerate it to chase a preferred look.
+This checks the contract, downloads or reads the video, inspects its actual media type, aspect ratio, and duration, saves a durable copy, and records its SHA-256 checksum. View the completed clip to confirm it is viewable. Do not regenerate it to chase a preferred look. After the first viewable video exists, a replacement requires the explanation and human approval above, and an automated run must keep that first video.
 
 ```bash
 python3 shared/workflow.py update --operation <operation-id> --status succeeded --data <result.json>
@@ -135,5 +145,5 @@ If called by an orchestrating skill, return the manifest to that skill. Otherwis
 4. Preflight cost and record approval or policy authorization.
 5. Record the operation before submission and save the job ID immediately afterward.
 6. Verify generation is viewable before reporting success.
-7. After one requested clip exists, use it and do not generate a replacement unless the user asks.
+7. After one UGC video exists, use it. Allow a retry only after a detailed explanation and explicit human approval. In an automated run, allow no retry and hand the first video to publication immediately.
 8. Save a complete ready manifest for downstream publication.
