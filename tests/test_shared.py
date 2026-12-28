@@ -1,0 +1,121 @@
+"""Offline tests for skill orchestration helpers."""
+
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from shared import credentials, workflow
+from shared.storage import parse_dotenv, write_json
+from shared.validation import validate_contract
+
+
+class SharedTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.env = patch.dict(os.environ, {"AGENT_STATE_DIR": str(self.base / "state")}, clear=True)
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def file(self, name, value):
+        path = self.base / name
+        write_json(path, value)
+        return str(path)
+
+    def call(self, *args):
+        return workflow.execute(workflow.parser().parse_args(list(args)))
+
+    def test_dotenv_parsing(self):
+        path = self.base / ".env.local"
+        path.write_text('\ufeffexport A="one"\nB=\'two\' # comment\nC=three # comment\nD=a#b\n', encoding="utf-8")
+        self.assertEqual(parse_dotenv(path), {"A": "one", "B": "two", "C": "three", "D": "a#b"})
+
+    def test_credentials_merge_and_persist(self):
+        env_file = self.base / ".env.local"
+        env_file.write_text("TEST_API_KEY=\nTEST_ACCESS_TOKEN=\n", encoding="utf-8")
+        cfg = credentials.CredentialConfig(
+            name="test", prefix="TEST", env_file=env_file,
+            fields=("API_KEY", "ACCESS_TOKEN", "REFRESH_TOKEN", "TOKEN_EXPIRES_AT"),
+        )
+        os.environ.update({
+            "TEST_API_KEY": "key",
+            "TEST_ACCESS_TOKEN": "access-1",
+            "TEST_REFRESH_TOKEN": "refresh-1",
+        })
+        self.assertEqual(credentials.load(cfg)[0]["TEST_API_KEY"], "key")
+        env_file.unlink()
+        with cfg.lock():
+            credentials.prepare(cfg)
+            credentials.save(cfg, {
+                "TEST_ACCESS_TOKEN": "access-2",
+                "TEST_REFRESH_TOKEN": "refresh-2",
+                "TEST_TOKEN_EXPIRES_AT": "2030-01-01T00:00:00Z",
+            })
+        self.assertEqual(credentials.load(cfg)[0]["TEST_REFRESH_TOKEN"], "refresh-2")
+        os.environ["TEST_REFRESH_TOKEN"] = "refresh-new-grant"
+        os.environ["TEST_ACCESS_TOKEN"] = "access-new-grant"
+        self.assertEqual(credentials.load(cfg)[0]["TEST_ACCESS_TOKEN"], "access-new-grant")
+
+    def test_operation_approval_and_duplicate_prevention(self):
+        run, _ = self.call("run-start", "--workflow", "test", "--key", "campaign")
+        run_id = run["run_id"]
+        identity = self.file("identity.json", {"subject": "1"})
+        content = self.file("content.json", {"prompt": "example"})
+        op, _ = self.call(
+            "prepare", "--run", run_id, "--kind", "generation",
+            "--identity", identity, "--content", content, "--cost", "2",
+        )
+        operation = op["operation_id"]
+        with self.assertRaises(PermissionError):
+            self.call("begin", "--operation", operation, "--content", content)
+        self.call("approve", "--operation", operation, "--content", content, "--user-confirmed")
+        started, code = self.call("begin", "--operation", operation, "--content", content)
+        self.assertEqual((started["action"], code), ("submit_once", 0))
+        _, code = self.call("begin", "--operation", operation, "--content", content)
+        self.assertEqual(code, 3)
+
+    def test_media_contract_rejects_empty_location(self):
+        manifest = {
+            "contract_version": "1.1",
+            "run_id": "run",
+            "source": {"provider": "example", "media_id": "1", "ai_generated": True},
+            "asset": {
+                "media_type": "video", "aspect_ratio": "9:16",
+                "url": "", "duration_seconds": 5, "sha256": "a" * 64,
+            },
+            "subject": {"id": "1", "name": "Product", "url": "https://example.com/product"},
+            "creative": {"product_name": "Product", "hook": "Look", "call_to_action": "Shop"},
+            "verification": {"status": "ready", "checked_at": "2030-01-01T00:00:00Z"},
+        }
+        with self.assertRaises(ValueError):
+            validate_contract("publishable-media", manifest)
+        manifest["asset"]["url"] = "https://example.com/video.mp4"
+        validate_contract("publishable-media", manifest)
+
+    def test_skill_links_and_json_files(self):
+        for path in ROOT.rglob("*"):
+            if not path.is_file() or any(part in {".git", ".agent-state", ".venv"} for part in path.relative_to(ROOT).parts):
+                continue
+            if path.suffix == ".json":
+                json.loads(path.read_text(encoding="utf-8"))
+            if path.suffix in {".md", ".mdc"}:
+                for link in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+                    if "://" in link or link.startswith("#"):
+                        continue
+                    target = path.parent / link.split("#")[0]
+                    self.assertTrue(target.exists(), f"{path.relative_to(ROOT)} -> {link}")
+
+
+if __name__ == "__main__":
+    unittest.main()

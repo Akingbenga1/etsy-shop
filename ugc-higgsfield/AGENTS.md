@@ -31,12 +31,14 @@ Higgsfield account and credits are managed by the Higgsfield MCP integration —
 
 Generated videos are returned by Higgsfield tools. A generation is complete only when its job succeeded and the resulting video is viewable.
 
-Copy [`templates/generation-manifest.template.json`](templates/generation-manifest.template.json) to `output/{date}-{slug}-manifest.json` and fill it with the returned identifiers and asset location. It must satisfy [`../contracts/publishable-media.schema.json`](../contracts/publishable-media.schema.json) before handoff.
+Record each generation through **`shop-orchestration`** before submitting it. Copy [`templates/generation-manifest.template.json`](templates/generation-manifest.template.json) to the `media.json` path returned by `python3 shared/workflow.py artifact --run <run-id> --name media.json`.
 
-The publisher consumes the manifest rather than depending on Higgsfield-specific prompt or job state.
+Fill the manifest and run `python3 shared/validation.py publishable-media <media.json> --prepare-media`. It must satisfy [`../contracts/publishable-media.schema.json`](../contracts/publishable-media.schema.json) before handoff.
+
+The publisher consumes the manifest without depending on Higgsfield-specific prompt or job state.
 
 ## Defaults
 
 - Aspect ratio **9:16** for TikTok/Reels/Shorts
-- Confirm credit cost with `get_cost: true` before generating when user has not approved spend
-- Never mark a manifest `ready` until the generated video is viewable
+- Confirm credit cost with `get_cost: true` before generating; require user approval or a valid approved spending policy
+- Start manifests as `pending`; mark them `ready` only after verifying the video

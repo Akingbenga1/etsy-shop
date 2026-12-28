@@ -1,0 +1,278 @@
+"""Validate handoff contracts and the media they describe."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Iterator
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from shared.storage import REPO, now, parse_time, read_json, state_root, write_json
+
+SUPPORTED = {
+    "$schema", "title", "description", "type", "required", "properties",
+    "additionalProperties", "const", "enum", "minLength", "pattern", "format",
+    "items", "minItems", "exclusiveMinimum", "minimum", "anyOf", "allOf", "if", "then",
+}
+MAX_MEDIA_BYTES = 1024 * 1024 * 1024
+
+
+def _is_type(value: Any, expected: str) -> bool:
+    if expected == "object":
+        return isinstance(value, dict)
+    if expected == "array":
+        return isinstance(value, list)
+    if expected == "string":
+        return isinstance(value, str)
+    if expected == "boolean":
+        return isinstance(value, bool)
+    if expected == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if expected == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if expected == "null":
+        return value is None
+    raise ValueError(f"Unsupported schema type: {expected}")
+
+
+def errors(value: Any, schema: dict, path: str = "$") -> list[str]:
+    unknown = set(schema) - SUPPORTED
+    if unknown:
+        raise ValueError(f"Unsupported schema keywords: {', '.join(sorted(unknown))}")
+    result: list[str] = []
+    if "type" in schema and not _is_type(value, schema["type"]):
+        return [f"{path}: expected {schema['type']}"]
+    if "const" in schema and (value != schema["const"] or type(value) is not type(schema["const"])):
+        result.append(f"{path}: expected {schema['const']!r}")
+    if "enum" in schema and not any(value == item and type(value) is type(item) for item in schema["enum"]):
+        result.append(f"{path}: value is not one of {schema['enum']!r}")
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0) or (
+            schema.get("minLength", 0) > 0 and not value.strip()
+        ):
+            result.append(f"{path}: value is empty or too short")
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            result.append(f"{path}: value does not match {schema['pattern']}")
+        if schema.get("format") == "uri":
+            parsed = urllib.parse.urlsplit(value)
+            if parsed.scheme not in ("http", "https") or not parsed.hostname or any(c.isspace() for c in value):
+                result.append(f"{path}: expected an absolute HTTP or HTTPS URL")
+        elif schema.get("format") == "date-time":
+            try:
+                parse_time(value)
+            except ValueError:
+                result.append(f"{path}: expected an ISO 8601 timestamp with timezone")
+    if _is_type(value, "number"):
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            result.append(f"{path}: must be greater than {schema['exclusiveMinimum']}")
+        if "minimum" in schema and value < schema["minimum"]:
+            result.append(f"{path}: must be at least {schema['minimum']}")
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                result.append(f"{path}.{key}: required field is missing")
+        properties = schema.get("properties", {})
+        for key, item in value.items():
+            if key in properties:
+                result.extend(errors(item, properties[key], f"{path}.{key}"))
+            elif schema.get("additionalProperties") is False:
+                result.append(f"{path}.{key}: unexpected field")
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            result.append(f"{path}: too few items")
+        if "items" in schema:
+            for index, item in enumerate(value):
+                result.extend(errors(item, schema["items"], f"{path}[{index}]"))
+    for child in schema.get("allOf", []):
+        result.extend(errors(value, child, path))
+    if "anyOf" in schema and not any(not errors(value, child, path) for child in schema["anyOf"]):
+        result.append(f"{path}: does not satisfy any allowed alternative")
+    if "if" in schema and not errors(value, schema["if"], path) and "then" in schema:
+        result.extend(errors(value, schema["then"], path))
+    return result
+
+
+def validate_contract(name: str, value: Any) -> None:
+    if not re.fullmatch(r"[a-z0-9-]+", name):
+        raise ValueError("Invalid contract name.")
+    schema = read_json(REPO / "contracts" / f"{name}.schema.json")
+    found = errors(value, schema)
+    if found:
+        raise ValueError("\n".join(found))
+
+
+def file_hash(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+@contextlib.contextmanager
+def media_file(manifest: dict, manifest_path: Path) -> Iterator[Path]:
+    asset = manifest["asset"]
+    local = asset.get("local_path")
+    if local:
+        path = Path(local).expanduser()
+        if not path.is_absolute():
+            path = manifest_path.resolve().parent / path
+        if path.is_file():
+            yield path
+            return
+        if not asset.get("url"):
+            raise ValueError(f"Media file does not exist: {path}")
+    url = asset.get("url", "")
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError("Media requires an existing local file or an HTTPS URL.")
+    expires = asset.get("url_expires_at")
+    if expires and parse_time(expires) <= parse_time(now()):
+        raise ValueError("Media URL has expired; refresh the asset location from the source provider.")
+    with tempfile.TemporaryDirectory(prefix="media-validation-") as directory:
+        path = Path(directory) / "media"
+        request = urllib.request.Request(url, headers={"User-Agent": "agent-media-validator/1.0"})
+        with urllib.request.urlopen(request, timeout=60) as response, path.open("wb") as output:
+            total = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_MEDIA_BYTES:
+                    raise ValueError("Media exceeds the 1 GiB validation limit.")
+                output.write(chunk)
+        yield path
+
+
+def probe(path: Path) -> dict:
+    executable = shutil.which("ffprobe")
+    if not executable:
+        raise RuntimeError("ffprobe is required to verify media.")
+    completed = subprocess.run(
+        [
+            executable, "-v", "error", "-show_streams", "-show_format",
+            "-of", "json", str(path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise ValueError("Media could not be decoded as a video.")
+    data = json.loads(completed.stdout)
+    streams = [
+        stream for stream in data.get("streams", [])
+        if stream.get("codec_type") == "video" and not stream.get("disposition", {}).get("attached_pic")
+    ]
+    if not streams:
+        raise ValueError("Media contains no video stream.")
+    stream = streams[0]
+    width, height = int(stream.get("width", 0)), int(stream.get("height", 0))
+    rotation = 0
+    for side in stream.get("side_data_list", []):
+        if "rotation" in side:
+            rotation = float(side["rotation"])
+    if not rotation:
+        rotation = float(stream.get("tags", {}).get("rotate", 0))
+    if int(abs(rotation)) % 180 == 90:
+        width, height = height, width
+    duration = float(data.get("format", {}).get("duration") or stream.get("duration") or 0)
+    if width <= 0 or height <= 0 or duration <= 0:
+        raise ValueError("Media has invalid dimensions or duration.")
+    return {"width": width, "height": height, "duration_seconds": duration, "sha256": file_hash(path)}
+
+
+def check_media(manifest: dict, manifest_path: Path, *, prepare: bool = False) -> dict:
+    if prepare:
+        # Inspect the actual asset before marking a pending manifest ready.
+        candidate = json.loads(json.dumps(manifest))
+        candidate.setdefault("verification", {})["status"] = "pending"
+        validate_contract("publishable-media", candidate)
+    else:
+        validate_contract("publishable-media", manifest)
+        if manifest["verification"]["status"] != "ready":
+            raise ValueError("Media manifest is not ready for publication.")
+        candidate = manifest
+
+    with media_file(candidate, manifest_path) as path:
+        actual = probe(path)
+        asset = candidate["asset"]
+        numerator, denominator = (int(part) for part in asset["aspect_ratio"].split(":"))
+        expected_ratio = numerator / denominator
+        actual_ratio = actual["width"] / actual["height"]
+        if abs(actual_ratio - expected_ratio) / expected_ratio > 0.01:
+            raise ValueError(f"Media aspect ratio does not match {asset['aspect_ratio']}.")
+        declared = asset.get("duration_seconds")
+        if declared is not None and abs(actual["duration_seconds"] - declared) > max(1.0, declared * 0.1):
+            raise ValueError("Media duration does not match the manifest.")
+        if asset.get("sha256") and asset["sha256"] != actual["sha256"]:
+            raise ValueError("Media checksum does not match the manifest.")
+
+        if prepare:
+            if not candidate["source"].get("media_id"):
+                raise ValueError("source.media_id is required before marking media ready.")
+            suffix = path.suffix.lower() if path.suffix else ".mp4"
+            destination = state_root() / "media" / f"{actual['sha256']}{suffix}"
+            destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if path.resolve() != destination.resolve():
+                with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as temporary:
+                    temp_path = Path(temporary.name)
+                try:
+                    shutil.copyfile(path, temp_path)
+                    temp_path.replace(destination)
+                finally:
+                    temp_path.unlink(missing_ok=True)
+            asset["local_path"] = str(destination)
+            asset["sha256"] = actual["sha256"]
+            asset["duration_seconds"] = actual["duration_seconds"]
+            candidate["verification"] = {
+                **candidate.get("verification", {}),
+                "status": "ready",
+                "checked_at": now(),
+            }
+            validate_contract("publishable-media", candidate)
+            write_json(manifest_path, candidate)
+    return actual
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("contract", help="Contract name, for example research-brief or publishable-media.")
+    parser.add_argument("file", type=Path)
+    parser.add_argument("--prepare-media", action="store_true", help="Inspect media, save a durable copy, and mark the manifest ready.")
+    args = parser.parse_args()
+    try:
+        value = read_json(args.file)
+        if args.contract == "publishable-media":
+            if args.prepare_media:
+                check_media(value, args.file, prepare=True)
+            elif value.get("verification", {}).get("status") == "ready":
+                check_media(value, args.file)
+            else:
+                validate_contract(args.contract, value)
+        else:
+            if args.prepare_media:
+                raise ValueError("--prepare-media applies only to publishable-media.")
+            validate_contract(args.contract, value)
+        print(json.dumps({"valid": True, "contract": args.contract, "file": str(args.file)}))
+        return 0
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError, AttributeError) as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

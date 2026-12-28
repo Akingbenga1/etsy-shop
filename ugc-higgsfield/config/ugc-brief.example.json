@@ -1,5 +1,10 @@
 {
   "product_name": "",
+  "subject": {
+    "id": "",
+    "name": "",
+    "url": ""
+  },
   "product_description": "",
   "target_audience": "",
   "hook": "",

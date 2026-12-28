@@ -13,6 +13,8 @@ tiktok-ads/
 │   └── publish-request.example.json
 ├── reference/
 │   └── publish-workflow.md
+├── scripts/
+│   └── postpulse.py
 ├── templates/
 │   ├── ad-caption.template.txt
 │   └── publication-receipt.template.json
@@ -28,46 +30,45 @@ Invoke **`tiktok-ads-upload`** to connect a TikTok account and publish promotion
 
 ## Credentials (Twelve-Factor)
 
-TikTok access is brokered by PostPulse via its REST API (OAuth 2.0). Secrets live only in gitignored files under `tiktok-ads/`.
+TikTok access is brokered by PostPulse via its REST API (OAuth 2.0). Supply secrets through secure environment variables or gitignored local files.
 
 | File | Committed | Purpose |
 |------|-----------|---------|
 | `.env.example` | Yes | Documented variable names only |
 | `.env.local` | No | Local secrets (copy from example) |
 
-Load order for callers: `tiktok-ads/.env.local` → process environment.
+Nonempty values in `tiktok-ads/.env.local` override process environment values. Rotated tokens are stored in the private state directory reported by `python3 shared/workflow.py storage`.
 
 | Variable | Role |
 |----------|------|
 | `POSTPULSE_CLIENT_ID` | OAuth application ID |
 | `POSTPULSE_CLIENT_SECRET` | OAuth token exchange |
-| `POSTPULSE_REDIRECT_URI` | Registered redirect URI |
+| `POSTPULSE_REDIRECT_URI` | Registered HTTPS redirect URI |
 | `POSTPULSE_ACCESS_TOKEN` | Bearer token for API calls |
-| `POSTPULSE_REFRESH_TOKEN` | Long-lived refresh |
+| `POSTPULSE_REFRESH_TOKEN` | Rotating refresh token; requires `offline_access` |
 | `POSTPULSE_TOKEN_EXPIRES_AT` | Access-token expiry |
 | `POSTPULSE_AUTH_BASE` | `https://auth.post-pulse.com` |
 | `POSTPULSE_API_BASE` | `https://api.post-pulse.com` |
 
 Never commit, log, or paste secrets. Obtain tokens via the OAuth flow in the `tiktok-ads-upload` skill.
 
-Use `GET /v1/accounts` to discover the non-secret TikTok `socialMediaAccountId`. Store an optional default as `default_account_id` in `config/publish-defaults.local.json`.
+Use `python3 tiktok-ads/scripts/postpulse.py accounts` to discover the non-secret TikTok `socialMediaAccountId`. Store an optional default as `default_account_id` in `config/publish-defaults.local.json`.
 
-If credentials are missing or a call returns `401`, stop before publication and complete or refresh the OAuth flow. Do not use browser automation or the deprecated MCP as a substitute.
+If credentials are missing or authorization is revoked, stop before publication and complete the OAuth flow. Do not use browser automation or the deprecated MCP as a substitute.
 
 ## Assets
 
-Place ready-to-publish MP4/MOV files in `assets/` (large files should stay gitignored).
+Place ready-to-publish MP4/MOV files in `assets/` or the persistent run storage. Large files should stay gitignored.
 
 ## Verification
 
-Write a receipt from [`templates/publication-receipt.template.json`](templates/publication-receipt.template.json) to `output/{date}-{slug}-receipt.json`.
+Publish through `python3 tiktok-ads/scripts/postpulse.py publish --operation <operation-id>`. The helper saves a receipt in the persistent run directory.
 
-Observable success is a `201 Created` from `POST /v1/posts` with a schedule `id` and `overallStatus` (`SCHEDULED` or `AWAITING_MEDIA`). Save it in the receipt.
-
-`SCHEDULED` means PostPulse accepted the schedule, not that TikTok published it. Confirm live status through `post.completed`/`post.failed` webhooks or a visible post URL before claiming live publication.
+A successful 2xx response from `POST /v1/posts`, currently `200 OK`, with a schedule `id` means PostPulse accepted the request. Check `GET /v1/posts/{id}` with `python3 tiktok-ads/scripts/postpulse.py check --operation <operation-id>` to confirm final publication.
 
 ## Safety gates
 
-- Show the target TikTok account, video, caption, and scheduled time before submission.
-- Collect commercial-content disclosure and explicit user confirmation before `POST /v1/posts`.
+- Show the target TikTok account, video, caption, scheduled time, and disclosures before submission.
+- Collect commercial-content and AI-content disclosures.
+- Require explicit user confirmation or a valid user-approved automation policy before publishing.
 - Keep PostPulse account connection and upload state separate from media generation.

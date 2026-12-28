@@ -9,86 +9,83 @@ description: >-
 
 # UGC to TikTok Pipeline
 
-Coordinate two independent adapters:
+Coordinate independent adapters using **`shop-orchestration`**:
 
 1. **`ugc-higgsfield-generate`** produces and verifies a video.
-2. **`tiktok-ads-upload`** uses the PostPulse REST API to connect TikTok, upload the video, confirm choices, and schedule the promotional post.
+2. **`tiktok-ads-upload`** uploads the video, obtains approval, schedules the promotional post, and checks publication.
 
-The boundary between them is [`contracts/publishable-media.schema.json`](../../contracts/publishable-media.schema.json). Do not bypass it by copying incidental tool output between steps.
+If the user also requests market research, run **`etsy-market-research`** first and pass its [`research-brief`](../../../contracts/research-brief.schema.json) to generation.
+
+The media boundary is [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json). Do not bypass it by copying incidental tool output between steps.
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| UGC brief + authenticated Higgsfield + PostPulse-connected TikTok | One coordinated generation/publication attempt | Ready generation manifest + accepted PostPulse `POST /v1/posts` schedule receipt |
+| UGC brief + authenticated Higgsfield + PostPulse-connected TikTok | One coordinated, resumable generation and publication | Ready media manifest + confirmed TikTok publication |
 | Missing authentication or tool capability | Stop at the affected adapter | Named setup action; no false success |
-| Interrupted publication | Resume by receipt IDs | Status check before any retry, preventing duplicate posts |
+| Interrupted operation | Resume from persistent run and operation records | No duplicate generation or publication |
 
 ## Preconditions
 
-1. Discover Higgsfield generation tools and confirm a valid PostPulse REST token in `tiktok-ads/.env.local`.
-2. Authenticate Higgsfield if required.
-3. Call `GET /v1/accounts`; complete PostPulse/TikTok OAuth until a TikTok account is returned.
-4. Confirm the user understands this creates an organic promotional post, not a paid Ads Manager campaign.
+1. Start or resume a run with `python3 shared/workflow.py run-start`, as described in **`shop-orchestration`**.
+2. Discover Higgsfield generation tools and run `python3 tiktok-ads/scripts/postpulse.py connection`.
+3. Authenticate the required services if needed.
+4. Run `python3 tiktok-ads/scripts/postpulse.py accounts` and select an available TikTok account.
+5. Confirm the user understands this creates an organic promotional post, not a paid Ads Manager campaign.
 
 Higgsfield must not connect TikTok or hold TikTok publication state. PostPulse must not generate the UGC video.
 
 ## Phase 1 — Generate
 
-Follow **`ugc-higgsfield-generate`** exactly:
+Follow **`ugc-higgsfield-generate`** with the run ID. Reuse an existing completed generation when resuming.
 
-1. Complete the product/creative brief.
-2. Load the live Higgsfield workflow instructions.
-3. Upload/import product media.
-4. Preflight and confirm generation cost.
-5. Generate and verify the video is viewable.
-6. Save `ugc-higgsfield/output/{date}-{slug}-manifest.json`.
+Validate the resulting manifest:
+
+```bash
+python3 shared/validation.py publishable-media <media.json>
+```
 
 Do not enter publication if the manifest is missing, invalid, or not `ready`.
 
-## Phase 2 — Upload and prepare publication
+## Phase 2 — Prepare publication
 
-Follow **`tiktok-ads-upload`** using the generation manifest:
-
-1. Select the TikTok `socialMediaAccountId` returned by `GET /v1/accounts`.
-2. Upload/import the manifest asset via PostPulse media endpoints (or pass a public URL).
-3. Build a local publish request with the returned media key and an ISO-8601 scheduled time.
-4. Show the user the video, account, caption, scheduled time, and commercial-content disclosure.
+Follow **`tiktok-ads-upload`** with the same run ID and manifest. The publishing skill selects the account, uploads the media, prepares the caption and disclosures, and records approval.
 
 ## Required confirmation boundary
 
-Ask for explicit confirmation immediately before PostPulse `POST /v1/posts`. This confirmation cannot be inferred from the original generation request.
+Ask for explicit confirmation of the prepared publication unless the user has approved an automation policy covering that destination and action. The original generation request alone does not authorize publication.
 
 Do not publish if:
 
-- promotional-content disclosure is unresolved;
+- commercial or AI-content disclosure is unresolved;
 - the target account is unclear;
-- the scheduled time is unclear;
-- the user has not confirmed the prepared post.
+- the scheduled time is unclear or has passed;
+- neither explicit confirmation nor a valid policy authorizes the publication.
 
-## Phase 3 — Schedule and record
+## Phase 3 — Schedule and verify
 
-1. Call PostPulse `POST /v1/posts` once with `platformSettings.type: "TIK_TOK"`.
-2. Immediately save the returned schedule `id` and full response in `tiktok-ads/output/{date}-{slug}-receipt.json`.
-3. Report the post as accepted/scheduled.
-4. Report it as live only if a `post.completed` webhook fires or the post is independently confirmed.
-5. On an ambiguous response, preserve it and check PostPulse before retrying to avoid duplicates.
+Submit using `python3 tiktok-ads/scripts/postpulse.py publish --operation <operation-id>`.
+
+Check the result using `python3 tiktok-ads/scripts/postpulse.py check --operation <operation-id>`. If the post is scheduled for later, save the run as `waiting`; subsequent runs check outstanding publications.
 
 ## Failure isolation
 
 | Failure | Resume point |
 |---------|--------------|
-| Generation failed | Regenerate; no publication state exists |
+| Generation failed or uncertain | Inspect the recorded generation operation and provider job before any retry |
 | Manifest invalid | Repair manifest; do not regenerate if asset is valid |
 | TikTok absent from PostPulse accounts | Connect it in PostPulse; retain manifest |
-| PostPulse rejects media | Re-upload from manifest URL/file |
-| Schedule submitted but uncertain | Check saved response/PostPulse; never blindly resubmit |
+| PostPulse rejects media | Re-upload from manifest URL/file and update the prepared publication |
+| Schedule submitted but uncertain | Run `postpulse.py reconcile`; never blindly resubmit |
 | TikTok later rejects the post | Preserve receipt and return exact failure |
 
 ## Completion artifacts
 
-- `ugc-higgsfield/output/{date}-{slug}-manifest.json`
-- `tiktok-ads/config/{date}-{slug}-publish-request.local.json`
-- `tiktok-ads/output/{date}-{slug}-receipt.json`
+All artifacts are stored in the run directory returned by `python3 shared/workflow.py artifact`:
 
-The automated pipeline is complete when the ready generation manifest and accepted PostPulse `POST /v1/posts` receipt exist. Live TikTok publication requires separate evidence via `post.completed`/`post.failed` webhooks or a visible post.
+- `media.json`
+- `publication-identity.json` and `publication-content.json`
+- `publication-<operation-prefix>.json`
+
+The run is complete only when TikTok publication is confirmed. An accepted schedule remains `waiting`.

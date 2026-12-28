@@ -1,10 +1,10 @@
 # Research data sources
 
-## Tier 1 — No auth
+## Tier 1 — No user authorization
 
 | Source | Method | Data |
 |--------|--------|------|
-| Etsy seller taxonomy | `GET /v3/application/seller-taxonomy/nodes` + `x-api-key` | Category IDs and hierarchy |
+| Etsy seller taxonomy | `GET /v3/application/seller-taxonomy/nodes` + `x-api-key: {ETSY_API_KEY}:{ETSY_SHARED_SECRET}` | Category IDs and hierarchy |
 | Web search | Agent web search | Trend articles, seasonality, niche demand |
 | Etsy marketplace (browser) | Search results pages | Visible prices, review counts, bestseller badges |
 

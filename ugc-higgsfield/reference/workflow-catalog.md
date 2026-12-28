@@ -29,4 +29,4 @@ For UGC/Tutorial/Unboxing/Product Review presets: list hooks/settings first if I
 
 ## Handoff to TikTok
 
-Save a ready manifest satisfying `contracts/publishable-media.schema.json`, then invoke **`tiktok-ads-upload`**. The publisher may reuse `media_id` only when its connector accepts the same Higgsfield identifier; otherwise it imports or uploads the manifest asset.
+Save a pending manifest and run `python3 shared/validation.py publishable-media <file> --prepare-media`, then invoke **`tiktok-ads-upload`** with the same run ID. The publisher uploads or imports the actual asset; Higgsfield media IDs are not passed to the publisher.

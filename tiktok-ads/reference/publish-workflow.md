@@ -6,13 +6,11 @@ This workflow publishes organic promotional posts. Paid campaign creation, targe
 
 ## Connector readiness
 
-Before ingesting media, confirm a valid bearer token:
+Use `python3 tiktok-ads/scripts/postpulse.py` for authenticated requests. It refreshes tokens automatically and serializes refreshes.
 
-1. `tiktok-ads/.env.local` has `POSTPULSE_ACCESS_TOKEN` (and refresh fields).
-2. `GET /v1/accounts` returns `200` (refresh the token on `401`).
-3. A TikTok account appears in the accounts list.
-
-If the token is missing or refresh fails, publication is unavailable — complete the OAuth flow in the `tiktok-ads-upload` skill.
+1. `connection` reports whether tokens are present without revealing them.
+2. `accounts` returns connected accounts. Check `needsReauthorization` and `attentionKind`.
+3. If credentials are missing, complete OAuth with the `offline_access` scope.
 
 ## Endpoints (in order)
 
@@ -20,66 +18,69 @@ If the token is missing or refresh fails, publication is unavailable — complet
 |------|------|---------|
 | 0 | PostPulse OAuth (`/authorize` → `/oauth/token`) | User connects TikTok and app obtains tokens |
 | 1 | `GET /v1/accounts` | Find the connected TikTok `socialMediaAccountId` |
-| 2 | `POST /v1/media/upload` \| `/urls` \| `/import` | Get media into PostPulse storage; obtain s3 key (or use a public URL) |
-| 3 | user confirmation | Confirm account, video, caption, schedule, disclosure |
-| 4 | `POST /v1/posts` | Submit the TikTok post; receive schedule `id` + `overallStatus` |
-
-All requests send `Authorization: Bearer {POSTPULSE_ACCESS_TOKEN}` and `Content-Type: application/json` (media direct upload uses `multipart/form-data`).
+| 2 | `POST /v1/media/upload`, `POST /v1/media/upload/urls`, or `POST /v1/media/upload/import` | Get media into PostPulse storage |
+| 3 | User confirmation or approved policy | Confirm account, video, caption, schedule, disclosure |
+| 4 | `POST /v1/posts` | Submit the TikTok post; receive schedule `id` and `overallStatus` |
+| 5 | `GET /v1/posts/{id}` | Check final publication status |
 
 ## Media requirements
 
 - Vertical ads: 9:16 preferred for TikTok feed.
-- Consume a ready manifest satisfying `contracts/publishable-media.schema.json`.
-- Public URL: pass directly in `attachmentPaths`, or `POST /v1/media/upload/import` then poll `GET /v1/media/upload/import/{id}` until `state: "READY"` and use `s3Key`.
-- Local file: `POST /v1/media/upload` (small) or `POST /v1/media/upload/urls` → PUT bytes → confirm (large); use the returned `path`/`key`.
+- Validate the manifest with `python3 shared/validation.py publishable-media <file>`.
+- Prefer the durable local copy saved by media validation.
+- Direct upload supports files up to 100 MB; the helper uses a pre-signed upload and confirmation for larger files.
+- Public URLs can be imported with the helper's `import-url` command.
 - Put media references in `publications[].posts[].attachmentPaths`.
 
 ## Required publication state
 
-1. Copy `config/publish-request.example.json` to a local request file.
-2. Select a TikTok `socialMediaAccountId` returned by `GET /v1/accounts`.
-3. Populate caption, ISO-8601 `scheduled_time`, and commercial-content declarations.
-4. Upload/import media and save its returned key (or set a public URL).
-5. Set `user_confirmation.confirmed` only after explicit user confirmation.
-6. Call `POST /v1/posts` once with `platformSettings.type: "TIK_TOK"`.
-7. Save its response and schedule `id` to `output/{date}-{slug}-receipt.json`.
+1. Create identity and content files as described in the `tiktok-ads-upload` skill.
+2. Register them with `python3 shared/workflow.py prepare --kind publication ...`.
+3. Record user approval or use a valid approved policy.
+4. Submit with `python3 tiktok-ads/scripts/postpulse.py publish --operation <id>`.
+5. Check with `python3 tiktok-ads/scripts/postpulse.py check --operation <id>`.
+
+Always include a timezone in `scheduledTime`; PostPulse interprets timestamps without an offset as UTC.
 
 ## TikTok platform settings
 
-`platformSettings` for TikTok accepts:
-
-```
+```json
 {
   "type": "TIK_TOK",
   "title": "Video title",
-  "privacyLevel": "PUBLIC_TO_EVERYONE" | "FOLLOWER_OF_CREATOR" | "MUTUAL_FOLLOW_FRIENDS" | "SELF_ONLY",
+  "privacyLevel": "PUBLIC_TO_EVERYONE",
   "disableDuet": false,
   "disableComments": false,
   "disableStitch": false,
   "brandContent": false,
-  "brandOrganic": false,
+  "brandOrganic": true,
+  "aiContent": true,
   "hasUsageConfirmation": true
 }
 ```
 
+Privacy can be `PUBLIC_TO_EVERYONE`, `FOLLOWER_OF_CREATOR`, `MUTUAL_FOLLOW_FRIENDS`, or `SELF_ONLY`, depending on the creator's account.
+
 - The target account must authorize PostPulse through OAuth.
-- Promotional content may require TikTok's commercial-content disclosure via `brandContent`/`brandOrganic`.
+- Set `brandOrganic` for promotion of the user's own brand and `brandContent` for paid partnerships.
+- Set `aiContent` to match the media manifest's `source.ai_generated`.
 - Never silently omit a required disclosure to make a request pass.
 
 ## Verification limit
 
-`POST /v1/posts` returning `201` with `overallStatus: SCHEDULED` proves PostPulse accepted the schedule, not that TikTok published it. `AWAITING_MEDIA` means an imported URL is still processing (`pendingImports`).
+A successful 2xx response, currently `200 OK`, with an `id` means PostPulse accepted the schedule. `AWAITING_MEDIA` means an imported URL is still processing.
 
-Confirm live status through `post.completed`/`post.failed` webhooks, the PostPulse dashboard, or a visible TikTok post.
+Poll `GET /v1/posts/{id}` until the target publication reaches a final state. Webhooks described at https://post-pulse.com/webhooks can trigger an earlier check.
 
 ## Failure modes
 
 | Signal | Action |
 |--------|--------|
-| `401 UNAUTHORIZED` | Refresh the token and retry once; if refresh fails, re-run OAuth |
-| No TikTok account from `GET /v1/accounts` | Connect TikTok in PostPulse, then list again |
-| Media import `FAILED_PERMANENT` | Inspect `errorCode`/`errorMessage`; fix source URL or re-upload |
+| `401 UNAUTHORIZED` | Helper refreshes once and retries; reauthorize if refresh fails |
+| No TikTok account from `GET /v1/accounts` | Connect it in PostPulse, then list again |
+| Media import `FAILED_PERMANENT` | Check `errorCode` and `errorMessage`; fix the source before importing again |
 | Upload rejected | Check MIME type, size, duration, and aspect ratio |
-| `400 VALIDATION_ERROR` on `POST /v1/posts` | Check `socialMediaAccountId`, `attachmentPaths`, `platformSettings.type`, and `scheduledTime` |
-| Schedule response ambiguous | Save response; do not blindly retry; check PostPulse |
+| `400 VALIDATION_ERROR` on `POST /v1/posts` | Correct the request and obtain approval for changed content |
+| `429` or transient read failure | Use bounded exponential backoff and honor `Retry-After` |
+| Schedule response ambiguous | Run `postpulse.py reconcile --operation <id>`; do not blindly retry |
 | TikTok rejects later | Preserve receipt and report the provider/TikTok error |

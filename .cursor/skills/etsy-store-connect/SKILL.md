@@ -9,13 +9,13 @@ description: >-
 
 # Etsy Store Connect
 
-Invokable workflow for Etsy marketplace access. Implementation artifacts live in [`etsy-shop/`](../../etsy-shop/); read [`etsy-shop/AGENTS.md`](../../etsy-shop/AGENTS.md) for layout and credential rules.
+Invokable workflow for Etsy marketplace access. Implementation artifacts live in [`etsy-shop/`](../../../etsy-shop/); read [`etsy-shop/AGENTS.md`](../../../etsy-shop/AGENTS.md) for layout and credential rules.
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| Valid API key + OAuth tokens + shop ID | Authenticated REST calls | HTTP 200 with listing JSON |
+| Valid API key + shared secret + OAuth tokens + shop ID | Authenticated REST calls | HTTP 200 with listing JSON |
 | Missing or expired credentials | No silent failure | Named gap + guided re-auth |
 
 ## Access method
@@ -24,30 +24,33 @@ Invokable workflow for Etsy marketplace access. Implementation artifacts live in
 2. Otherwise use **Etsy Open API v3** (default): base `https://api.etsy.com/v3/application`.
 3. Browser fallback only when the user refuses API setup.
 
-Every authenticated request needs both headers:
+Every request needs the application key and shared secret. User-authorized requests also need a bearer token:
 
 ```http
-x-api-key: {ETSY_API_KEY}
+x-api-key: {ETSY_API_KEY}:{ETSY_SHARED_SECRET}
 Authorization: Bearer {ETSY_ACCESS_TOKEN}
 ```
 
 ## Credentials
 
-Secrets live in gitignored files under `etsy-shop/` only:
+Use secure environment secrets or gitignored local files:
 
-- Preferred: `etsy-shop/.env.local` (copy from [`etsy-shop/.env.example`](../../etsy-shop/.env.example))
-- Alternative: `etsy-shop/config/credentials.local.json` (copy from [`etsy-shop/config/credentials.example.json`](../../etsy-shop/config/credentials.example.json))
+- Preferred local file: `etsy-shop/.env.local` (copy from [`etsy-shop/.env.example`](../../../etsy-shop/.env.example))
+- Alternative: `etsy-shop/config/credentials.local.json` (copy from [`etsy-shop/config/credentials.example.json`](../../../etsy-shop/config/credentials.example.json))
+- Environment variables supplied by the host
 
-Never commit, log, or paste secrets. If neither file exists, run [First-time setup](#first-time-setup).
+The loader merges nonempty values per field, with `.env.local` taking precedence over the JSON file and the JSON file over the environment. Token values are loaded together as one grant. Rotated tokens are stored in the private state directory reported by `python3 shared/workflow.py storage`, and mirrored to an existing local credential file.
+
+Never commit, log, or paste secrets into chat. If credentials are absent, run [First-time setup](#first-time-setup).
 
 | Variable | Role |
 |----------|------|
 | `ETSY_API_KEY` | App keystring |
-| `ETSY_SHARED_SECRET` | OAuth token exchange |
+| `ETSY_SHARED_SECRET` | Required part of every API request header |
 | `ETSY_ACCESS_TOKEN` | Bearer token (~1 h TTL) |
-| `ETSY_REFRESH_TOKEN` | Long-lived refresh |
+| `ETSY_REFRESH_TOKEN` | Rotating refresh token |
 | `ETSY_SHOP_ID` | Numeric shop ID |
-| `ETSY_REDIRECT_URI` | Registered redirect URI |
+| `ETSY_REDIRECT_URI` | Registered HTTPS redirect URI |
 
 ## First-time setup
 
@@ -55,96 +58,73 @@ Never commit, log, or paste secrets. If neither file exists, run [First-time set
 
 User creates an app at https://www.etsy.com/developers/your-apps and records keystring and shared secret.
 
-**Redirect URI must use `https://`** (Etsy rejects plain `http://localhost`). For local dev, use ngrok:
-
-```bash
-python etsy-shop/scripts/oauth_callback_server.py
-ngrok http 3003
-```
-
-Register this exact callback in the Etsy app (Edit → Callback URLs):
-
-```
-https://YOUR-SUBDOMAIN.ngrok-free.app/oauth/redirect
-```
-
-Set the same value as `ETSY_REDIRECT_URI` in `etsy-shop/.env.local`.
+**Redirect URI must use `https://`.** Register an HTTPS callback in the Etsy app and set the same value as `ETSY_REDIRECT_URI`. For an automated callback, forward an HTTPS tunnel to port 3003, for example `ngrok http 3003`, using the path `/oauth/redirect`.
 
 ### 2. OAuth 2.0 + PKCE
 
 Minimum scopes for listing read: `listings_r shops_r`.
 
 ```bash
-python etsy-shop/scripts/oauth_pkce.py
+python3 etsy-shop/scripts/oauth_connect.py start
 ```
 
-Open authorization URL (user browser):
+This stores a ten-minute, single-use session containing the PKCE verifier and random state, and prints the authorization URL.
 
-```
-https://www.etsy.com/oauth/connect
-  ?response_type=code
-  &redirect_uri={URL-encoded ETSY_REDIRECT_URI}
-  &scope=listings_r%20shops_r
-  &client_id={ETSY_API_KEY}
-  &state={csrf_token}
-  &code_challenge={code_challenge}
-  &code_challenge_method=S256
+If using the callback server, start it in a separate terminal session:
+
+```bash
+python3 etsy-shop/scripts/oauth_callback_server.py
 ```
 
-Exchange code:
+The user opens the authorization URL in their browser and approves access. Then run:
 
-```http
-POST https://api.etsy.com/v3/public/oauth/token
-Content-Type: application/x-www-form-urlencoded
-
-grant_type=authorization_code
-&client_id={ETSY_API_KEY}
-&redirect_uri={ETSY_REDIRECT_URI}
-&code={authorization_code}
-&code_verifier={code_verifier}
+```bash
+python3 etsy-shop/scripts/oauth_connect.py complete
 ```
 
-### 3. Shop ID
+If the registered redirect page is elsewhere, the user can supply the full redirect URL through standard input to `python3 etsy-shop/scripts/oauth_connect.py complete --redirect-stdin`, using a secure input mechanism.
 
-```
-GET /users/me
-GET /users/{user_id}/shops
-```
-
-Persist all values to `etsy-shop/.env.local`.
+The script exchanges the code, saves the tokens, and discovers the shop through `GET /users/me`, falling back to `GET /users/{user_id}/shops` when needed.
 
 ## Token refresh
 
-On `401` or expired `ETSY_TOKEN_EXPIRES_AT`:
-
 ```bash
-python etsy-shop/scripts/refresh_token.py
+python3 etsy-shop/scripts/refresh_token.py --if-needed
 ```
 
-`verify_connection.py` does this once automatically. `--stay-on` keeps renewing before expiry until stopped. The script POSTs `grant_type=refresh_token` to `https://api.etsy.com/v3/public/oauth/token` and writes the new access token (and rotated refresh token, if returned) back to the local credential file. If refresh returns `invalid_grant`, run the full PKCE connect flow again.
+Omit `--if-needed` to force a refresh. `verify_connection.py` refreshes automatically on expiry or `401`. `--stay-on` is optional for a long-running local process; scheduled agents should refresh when needed at the start of each run.
+
+Refreshes are serialized by a lock. If a refresh has an uncertain outcome, do not repeatedly submit the old refresh token. If Etsy returns `invalid_grant`, run the authorization flow again.
 
 ## View listings
 
-```
-GET /shops/{ETSY_SHOP_ID}/listings?state=active&limit=25&offset=0
-GET /listings/{listing_id}
+```bash
+python3 etsy-shop/scripts/verify_connection.py --list-listings --state active
 ```
 
-Endpoint reference: [`etsy-shop/reference/api-endpoints.md`](../../etsy-shop/reference/api-endpoints.md).
+This retrieves all pages. Individual listing:
+
+```
+GET /listings/{listing_id}?includes=Images,Inventory,Shop
+```
+
+Endpoint reference: [`etsy-shop/reference/api-endpoints.md`](../../../etsy-shop/reference/api-endpoints.md).
+
+When providing a product to another skill, map `listing_id` to `subject.id`, `title` to `subject.name`, the listing URL to `subject.url`, the shop URL to `subject.collection_url`, and image URLs to `subject.media_urls`.
 
 ## Verification (required)
 
 ```bash
-python etsy-shop/scripts/verify_connection.py
+python3 etsy-shop/scripts/verify_connection.py
 ```
 
 Do not report success unless exit code is `0` and output shows shop name + listing count.
 
 ## Checklist
 
-1. Confirm `etsy-shop/.env.local` or `credentials.local.json` exists.
+1. Check for available credentials without printing their values.
 2. Probe MCP; else use REST.
 3. Run `verify_connection.py`.
 4. Fetch listings; present title, listing_id, state, price, quantity, url.
-5. On expired or rejected access token, run `refresh_token.py` (or rely on `verify_connection.py`'s one retry).
+5. On expired or rejected access token, use the automatic refresh or `refresh_token.py --if-needed`.
 6. On failure, execute the matching setup step — ask the user only for browser or Developer Portal actions.

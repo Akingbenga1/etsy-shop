@@ -2,19 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Publishable media handoff",
   "type": "object",
-  "required": ["contract_version", "source", "asset", "verification"],
+  "required": ["contract_version", "run_id", "source", "asset", "subject", "creative", "verification"],
   "properties": {
-    "contract_version": {
-      "const": "1.0"
-    },
+    "contract_version": {"const": "1.1"},
+    "run_id": {"type": "string", "minLength": 1},
     "source": {
       "type": "object",
-      "required": ["provider", "media_id"],
+      "required": ["provider", "ai_generated"],
       "properties": {
-        "provider": { "type": "string", "minLength": 1 },
-        "media_id": { "type": "string", "minLength": 1 },
-        "job_id": { "type": "string" },
-        "generation_id": { "type": "string" }
+        "provider": {"type": "string", "minLength": 1},
+        "media_id": {"type": "string", "minLength": 1},
+        "job_id": {"type": "string", "minLength": 1},
+        "generation_id": {"type": "string", "minLength": 1},
+        "ai_generated": {"type": "boolean"}
       },
       "additionalProperties": false
     },
@@ -22,39 +22,73 @@
       "type": "object",
       "required": ["media_type", "aspect_ratio"],
       "properties": {
-        "media_type": { "const": "video" },
-        "url": { "type": "string", "format": "uri" },
-        "local_path": { "type": "string" },
-        "aspect_ratio": { "type": "string" },
-        "duration_seconds": { "type": "number", "exclusiveMinimum": 0 }
+        "media_type": {"const": "video"},
+        "url": {"type": "string", "format": "uri", "pattern": "^https://"},
+        "local_path": {"type": "string", "minLength": 1},
+        "aspect_ratio": {"type": "string", "pattern": "^[1-9][0-9]*:[1-9][0-9]*$"},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "url_expires_at": {"type": "string", "format": "date-time"}
       },
-      "anyOf": [
-        { "required": ["url"] },
-        { "required": ["local_path"] }
-      ],
+      "additionalProperties": false
+    },
+    "subject": {
+      "type": "object",
+      "required": ["id", "name", "url"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "format": "uri"},
+        "collection_url": {"type": "string", "format": "uri"},
+        "media_urls": {"type": "array", "items": {"type": "string", "format": "uri"}}
+      },
       "additionalProperties": false
     },
     "creative": {
       "type": "object",
+      "required": ["product_name", "hook", "call_to_action"],
       "properties": {
-        "product_name": { "type": "string" },
-        "hook": { "type": "string" },
-        "call_to_action": { "type": "string" },
-        "prompt": { "type": "string" },
-        "model": { "type": "string" }
+        "product_name": {"type": "string", "minLength": 1},
+        "hook": {"type": "string", "minLength": 1},
+        "call_to_action": {"type": "string", "minLength": 1},
+        "prompt": {"type": "string"},
+        "model": {"type": "string"}
       },
       "additionalProperties": true
     },
     "verification": {
       "type": "object",
-      "required": ["status", "checked_at"],
+      "required": ["status"],
       "properties": {
-        "status": { "const": "ready" },
-        "checked_at": { "type": "string", "format": "date-time" },
-        "notes": { "type": "string" }
+        "status": {"enum": ["pending", "ready", "failed"]},
+        "checked_at": {"type": "string", "format": "date-time"},
+        "notes": {"type": "string"}
       },
       "additionalProperties": false
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verification": {
+            "properties": {"status": {"const": "ready"}},
+            "required": ["status"]
+          }
+        },
+        "required": ["verification"]
+      },
+      "then": {
+        "properties": {
+          "source": {"required": ["media_id"]},
+          "asset": {
+            "required": ["duration_seconds", "sha256"],
+            "anyOf": [{"required": ["url"]}, {"required": ["local_path"]}]
+          },
+          "verification": {"required": ["checked_at"]}
+        }
+      }
+    }
+  ],
   "additionalProperties": false
 }
