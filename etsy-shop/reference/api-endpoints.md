@@ -32,6 +32,37 @@ GET /listings/{listing_id}
 
 Optional: `?includes=Images,Inventory,Shop`
 
+## Create a draft listing
+
+```
+POST /shops/{shop_id}/listings
+```
+
+Requires `listings_w`. Body is `application/x-www-form-urlencoded`. Required fields: `quantity`, `title`, `description`, `price`, `who_made`, `when_made`, `taxonomy_id`. Drafts may omit shipping and processing profiles. A live physical listing needs `shipping_profile_id`, `readiness_state_id`, and at least one image.
+
+## Upload a listing image
+
+```
+POST /shops/{shop_id}/listings/{listing_id}/images
+```
+
+Requires `listings_w`. Multipart field `image`, optional `rank`.
+
+## Update a listing
+
+```
+PATCH /shops/{shop_id}/listings/{listing_id}
+```
+
+Requires `listings_w`. Set `state=active` to publish a draft.
+
+## Shipping and processing profiles
+
+```
+GET /shops/{shop_id}/shipping-profiles
+GET /shops/{shop_id}/readiness-state-definitions
+```
+
 ## Batch listings
 
 ```

@@ -1,0 +1,20 @@
+{
+  "title": "",
+  "description": "",
+  "price": 0,
+  "quantity": 1,
+  "who_made": "i_did",
+  "when_made": "made_to_order",
+  "taxonomy_id": 0,
+  "type": "physical",
+  "is_supply": false,
+  "activate": false,
+  "shipping_profile_id": 0,
+  "readiness_state_id": 0,
+  "images": [
+    {
+      "path": "",
+      "source": "uploaded"
+    }
+  ]
+}

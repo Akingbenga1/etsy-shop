@@ -62,7 +62,7 @@ User creates an app at https://www.etsy.com/developers/your-apps and records key
 
 ### 2. OAuth 2.0 + PKCE
 
-Minimum scopes for listing read: `listings_r shops_r`.
+Minimum scopes for listing read: `listings_r shops_r`. Creating or editing listings also needs `listings_w`. If the current grant is read-only, start authorization again so the user can approve listing write access.
 
 ```bash
 python3 etsy-shop/scripts/oauth_connect.py start
@@ -110,7 +110,7 @@ GET /listings/{listing_id}?includes=Images,Inventory,Shop
 
 Endpoint reference: [`etsy-shop/reference/api-endpoints.md`](../../../etsy-shop/reference/api-endpoints.md).
 
-When providing a product to another skill, map `listing_id` to `subject.id`, `title` to `subject.name`, the listing URL to `subject.url`, the shop URL to `subject.collection_url`, and image URLs to `subject.media_urls`.
+When providing a product to another skill, map `listing_id` to `subject.id`, `title` to `subject.name`, the listing URL to `subject.url`, the shop URL to `subject.collection_url`, and image URLs to `subject.media_urls`. To create a listing, use **`etsy-listing-create`**.
 
 ## Verification (required)
 

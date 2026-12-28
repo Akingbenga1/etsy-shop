@@ -1,0 +1,16 @@
+{
+  "product_name": "",
+  "product_type": "",
+  "appearance": "",
+  "materials": [],
+  "colors": [],
+  "personalization_text": "",
+  "must_show": [],
+  "must_not_show": [
+    "another shop's branding",
+    "a competitor product"
+  ],
+  "setting": "clean product photo on a plain background",
+  "aspect_ratio": "1:1",
+  "prompt": ""
+}
