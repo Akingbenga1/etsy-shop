@@ -51,7 +51,7 @@ Standalone skills also create a run when the caller has not supplied one.
 | `generation` | `ugc-higgsfield-generate` | `media.json`, validated against [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json) |
 | `publication` | `tiktok-ads-upload` | Publication receipt and confirmed final status |
 
-Use `etsy-store-connect` when the run needs product details, images, or shop URLs. If the shop has no usable product, or the user gave no product idea, run research discovery and wait for a choice. After a product is chosen, create a shop listing with `etsy-listing-create` when that product is not already live in the shop. Listing images may be uploaded by the user or generated for the product. Do not start generation from a discovery brief, and do not promote a competitor listing as the shop product. A run may start at a later stage if the user supplies a valid ready handoff. Mark stages that were intentionally omitted as `skipped`.
+Use `etsy-store-connect` when the run needs product details, images, or shop URLs. If the shop has no usable product, or the user gave no product idea, run research discovery and wait for a choice. After a product is chosen, create a shop listing with `etsy-listing-create` when that product is not already live in the shop. `etsy-listing-create` owns the listing image step: it uses an uploaded photo, or it collects appearance facts, writes the generation prompt, and generates the still. Do not start generation from a discovery brief, and do not promote a competitor listing as the shop product. A run may start at a later stage if the user supplies a valid ready handoff. Mark stages that were intentionally omitted as `skipped`.
 
 For each stage:
 

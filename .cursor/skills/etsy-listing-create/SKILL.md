@@ -17,15 +17,43 @@ Create one shop listing from product facts and images. Artifacts: [`etsy-shop/`]
 | Product facts + uploaded or generated images + write-enabled shop connection | One recorded listing per product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
 | Missing write permission | No silent failure | Named re-authorization step |
 | Missing images or required listing facts | No listing created | Named gap |
+| Image generation requested and appearance facts complete | One recorded still per image identity | Durable local image that matches the product facts |
+| Image generation requested and appearance facts incomplete | No generation | Named missing image details |
 
-## Image sources
+## Image step
 
-Accept either source, or both:
+This skill owns the listing image. Use an uploaded image, generate one, or use both.
 
-- A local image the user uploaded or supplied.
-- A still image generated for this product.
+### Uploaded image
 
-If no image exists and the user asks to generate one, use the connected image generator after a cost check and the first interactive spend approval. Save a durable local copy before creating the listing. The image must honestly show the product the buyer will receive. Uploaded images still work when image generation is unavailable.
+If the user supplies a local image, copy it into the run artifact directory and use it. Do not generate a replacement unless the user asks for one.
+
+### Generated image
+
+If no usable image exists, or the user asks to generate one, collect a complete image brief before any generation. Fill [`templates/listing-image-brief.template.json`](../../../etsy-shop/templates/listing-image-brief.template.json).
+
+Required image facts:
+
+- product name and product type
+- appearance, including shape or style
+- materials and colors
+- personalization text when the product shows custom text
+- what the photo must show
+- setting and aspect ratio
+
+If a research brief exists, use its product type, audience, and keywords only as context. Do not copy a competitor listing, competitor photos, or competitor branding into the image brief.
+
+Write the generation prompt from the completed image brief. The prompt must describe the shop's own product and must not invent materials, colors, or personalization the user did not confirm. Save the brief and prompt in the run artifact directory.
+
+Then generate the still with the connected image generator:
+
+1. Check the quoted cost.
+2. Prepare a durable generation operation with that cost.
+3. Ask for explicit confirmation of the first interactive image spend in a run, then record approval.
+4. Submit once, save the job ID, and wait until the image is viewable.
+5. Save a durable local copy and confirm the file exists and shows the product.
+
+The generated image must honestly show the product the buyer will receive. Uploaded images still work when image generation is unavailable.
 
 Do not use another shop's listing photos as this shop's product images.
 
@@ -37,7 +65,7 @@ Use the supplied run ID or create a run as described in **`shop-orchestration`**
 2. If the current grant cannot write listings, start authorization again so the user can approve listing write access.
 3. Collect title, description, price, quantity, category, who made it, when it was made, and whether the listing should stay a draft or go live.
 4. If a research brief exists, use its audience and keywords to help write the listing. Do not copy a competitor listing as this shop's product.
-5. Resolve images. Copy each image into the run artifact directory.
+5. Complete the image step. Use an uploaded image, or collect the image brief, write the prompt, generate the still, and save a durable copy.
 6. For a physical listing that should go live, list the shop shipping and processing profiles and use an existing profile. Do not invent profile IDs.
 
 ```bash
@@ -85,7 +113,8 @@ Default to a draft unless the user asks to publish the listing live. A later vid
 
 1. Confirm shop credentials without printing them.
 2. Confirm listing write access, or re-authorize.
-3. Collect product facts and images from an upload or a generated still.
-4. Create at most one listing for the same identity.
-5. Read the listing back and confirm the images are present.
-6. Pass the verified shop listing to later video or publishing steps.
+3. Collect product facts.
+4. Complete the image step: upload a photo, or gather appearance facts, write the prompt, and generate the still.
+5. Create at most one listing for the same identity.
+6. Read the listing back and confirm the images are present.
+7. Pass the verified shop listing to later video or publishing steps.
