@@ -35,7 +35,7 @@ If a research handoff exists, validate it:
 python3 shared/validation.py research-brief <research-brief.json>
 ```
 
-Copy its `subject` unchanged into the media manifest. Use its audience, keywords, and selected recommendation to write the creative brief.
+Require `status: "ready"` and a filled `subject`. If the brief is still `discovery`, stop and wait for the user to choose a product. Copy the ready `subject` unchanged into the media manifest. Use its audience, keywords, and selected recommendation to write the creative brief.
 
 Fill from user input using [`config/ugc-brief.example.json`](../../../ugc-higgsfield/config/ugc-brief.example.json):
 - product_name, hook, target_audience, call_to_action, aspect_ratio (default **9:16**)
@@ -79,7 +79,7 @@ python3 shared/workflow.py prepare --run <run-id> --kind generation --identity <
 
 Follow the existing operation's recovery state in **`shop-orchestration`**. If a job already exists, resume polling it. If the previous submission is uncertain, inspect Higgsfield's job history for the matching request; do not generate another video until the outcome is known.
 
-Confirm with the user before spending credits, unless an approved automation policy covers the cost. Record approval, then call:
+Confirm with the user before the first credit spend in an interactive run. After that approval, content updates and confirmed retries continue automatically. Unattended runs do not need a separate policy approval. Record approval when it is still required, then call:
 
 ```bash
 python3 shared/workflow.py begin --operation <operation-id> --content <generation-content.json>
@@ -142,7 +142,7 @@ If called by an orchestrating skill, return the manifest to that skill. Otherwis
 1. Confirm Higgsfield MCP available.
 2. Complete brief — do not guess product details.
 3. Load workflow instructions before multi-step video builds.
-4. Preflight cost and record approval or policy authorization.
+4. Preflight cost and record the first interactive approval when it is still required.
 5. Record the operation before submission and save the job ID immediately afterward.
 6. Verify generation is viewable before reporting success.
 7. After one UGC video exists, use it. Allow a retry only after a detailed explanation and explicit human approval. In an automated run, allow no retry and hand the first video to publication immediately.

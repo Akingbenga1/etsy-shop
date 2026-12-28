@@ -85,6 +85,39 @@ class SharedTests(unittest.TestCase):
         _, code = self.call("begin", "--operation", operation, "--content", content)
         self.assertEqual(code, 3)
 
+    def test_content_change_retry_and_unattended_need_no_new_approval(self):
+        run, _ = self.call("run-start", "--workflow", "test", "--key", "campaign")
+        identity = self.file("identity.json", {"subject": "1"})
+        content = self.file("content.json", {"prompt": "example"})
+        op, _ = self.call(
+            "prepare", "--run", run["run_id"], "--kind", "generation",
+            "--identity", identity, "--content", content, "--cost", "2",
+        )
+        operation = op["operation_id"]
+        self.call("approve", "--operation", operation, "--content", content, "--user-confirmed")
+        changed = self.file("changed.json", {"prompt": "updated"})
+        self.call(
+            "prepare", "--run", run["run_id"], "--kind", "generation",
+            "--identity", identity, "--content", changed, "--cost", "2",
+        )
+        started, code = self.call("begin", "--operation", operation, "--content", changed)
+        self.assertEqual((started["action"], code), ("submit_once", 0))
+        self.call(
+            "update", "--operation", operation, "--status", "failed",
+            "--note", "provider confirmed no job", "--confirmed-no-effect",
+        )
+        retried, code = self.call("begin", "--operation", operation, "--content", changed)
+        self.assertEqual((retried["action"], code), ("submit_once", 0))
+
+        unattended, _ = self.call("run-start", "--workflow", "test", "--key", "nightly", "--unattended")
+        other = self.file("other.json", {"prompt": "night"})
+        night, _ = self.call(
+            "prepare", "--run", unattended["run_id"], "--kind", "generation",
+            "--identity", self.file("night.json", {"subject": "2"}), "--content", other, "--cost", "1",
+        )
+        started, code = self.call("begin", "--operation", night["operation_id"], "--content", other)
+        self.assertEqual((started["action"], code), ("submit_once", 0))
+
     def test_media_contract_rejects_empty_location(self):
         manifest = {
             "contract_version": "1.1",
@@ -103,7 +136,50 @@ class SharedTests(unittest.TestCase):
         manifest["asset"]["url"] = "https://example.com/video.mp4"
         validate_contract("publishable-media", manifest)
 
+    def test_research_brief_discovery_and_ready(self):
+        discovery = {
+            "contract_version": "1.1",
+            "run_id": "run",
+            "created_at": "2030-01-01T00:00:00Z",
+            "status": "discovery",
+            "topic": "popular marketplace products",
+            "candidates": [{
+                "id": "1",
+                "name": "Product",
+                "url": "https://example.com/product",
+                "signals": [{
+                    "statement": "The listing shows a bestseller badge.",
+                    "kind": "observed",
+                    "sources": ["https://example.com/search"],
+                }],
+            }],
+            "findings": [{
+                "statement": "Public pages show popularity signals, not exact sales.",
+                "kind": "observed",
+                "sources": ["https://example.com/search"],
+            }],
+            "limitations": ["Exact sales counts are not public."],
+        }
+        validate_contract("research-brief", discovery)
+        ready = {
+            **discovery,
+            "status": "ready",
+            "subject": {"id": "1", "name": "Product", "url": "https://example.com/product"},
+            "audience": "Gift buyers",
+            "keywords": ["product"],
+            "recommendations": [{
+                "hook": "See it in use",
+                "call_to_action": "Shop now",
+                "rationale": "A demonstration shows the product clearly.",
+            }],
+        }
+        validate_contract("research-brief", ready)
+        incomplete = {**discovery, "status": "ready"}
+        with self.assertRaises(ValueError):
+            validate_contract("research-brief", incomplete)
+
     def test_skill_links_and_json_files(self):
+
         for path in ROOT.rglob("*"):
             if not path.is_file() or any(part in {".git", ".agent-state", ".venv"} for part in path.relative_to(ROOT).parts):
                 continue

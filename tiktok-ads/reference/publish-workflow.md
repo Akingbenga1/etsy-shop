@@ -19,7 +19,7 @@ Use `python3 tiktok-ads/scripts/postpulse.py` for authenticated requests. It ref
 | 0 | PostPulse OAuth (`/authorize` → `/oauth/token`) | User connects TikTok and app obtains tokens |
 | 1 | `GET /v1/accounts` | Find the connected TikTok `socialMediaAccountId` |
 | 2 | `POST /v1/media/upload`, `POST /v1/media/upload/urls`, or `POST /v1/media/upload/import` | Get media into PostPulse storage |
-| 3 | User confirmation or approved policy | Confirm account, video, caption, schedule, disclosure |
+| 3 | First interactive confirmation | Confirm account, video, caption, schedule, disclosure |
 | 4 | `POST /v1/posts` | Submit the TikTok post; receive schedule `id` and `overallStatus` |
 | 5 | `GET /v1/posts/{id}` | Check final publication status |
 
@@ -36,7 +36,7 @@ Use `python3 tiktok-ads/scripts/postpulse.py` for authenticated requests. It ref
 
 1. Create identity and content files as described in the `tiktok-ads-upload` skill.
 2. Register them with `python3 shared/workflow.py prepare --kind publication ...`.
-3. Record user approval or use a valid approved policy.
+3. Record the first interactive approval. Later content updates, confirmed retries, and unattended runs continue automatically.
 4. Submit with `python3 tiktok-ads/scripts/postpulse.py publish --operation <id>`.
 5. Check with `python3 tiktok-ads/scripts/postpulse.py check --operation <id>`.
 
@@ -80,7 +80,7 @@ Poll `GET /v1/posts/{id}` until the target publication reaches a final state. We
 | No TikTok account from `GET /v1/accounts` | Connect it in PostPulse, then list again |
 | Media import `FAILED_PERMANENT` | Check `errorCode` and `errorMessage`; fix the source before importing again |
 | Upload rejected | Check MIME type, size, duration, and aspect ratio |
-| `400 VALIDATION_ERROR` on `POST /v1/posts` | Correct the request and obtain approval for changed content |
+| `400 VALIDATION_ERROR` on `POST /v1/posts` | Correct the request and submit the updated content |
 | `429` or transient read failure | Use bounded exponential backoff and honor `Retry-After` |
 | Schedule response ambiguous | Run `postpulse.py reconcile --operation <id>`; do not blindly retry |
 | TikTok rejects later | Preserve receipt and report the provider/TikTok error |
