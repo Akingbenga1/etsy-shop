@@ -139,10 +139,28 @@ def daily_spend(unit: str) -> float:
     return total
 
 
+def run_is_unattended(operation: dict) -> bool:
+    for run_id in operation.get("runs", []):
+        path = run_path(run_id)
+        if path.is_file() and read_json(path).get("unattended"):
+            return True
+    return False
+
+
+def prior_approval(operation: dict) -> dict | None:
+    approval = operation.get("approval")
+    if approval:
+        return approval
+    for attempt in reversed(operation.get("attempts", [])):
+        if attempt.get("approval"):
+            return attempt["approval"]
+    return None
+
+
 def authorize(operation: dict, content: dict) -> dict:
     content_hash = digest(content)
     if content_hash != operation["content_hash"]:
-        raise ValueError("Operation content changed; prepare and approve the updated content.")
+        raise ValueError("Operation content changed; prepare the updated content before submitting.")
     kind = operation["kind"]
     if kind == "publication":
         if content.get("disclosures_complete") is not True:
@@ -153,8 +171,15 @@ def authorize(operation: dict, content: dict) -> dict:
             raise ValueError("Publication content must specify whether it is a draft.")
 
     approval = operation.get("approval")
-    if approval and approval.get("content_hash") == content_hash:
-        return approval
+    if approval:
+        return {**approval, "content_hash": content_hash}
+
+    if operation["status"] == "failed" and prior_approval(operation):
+        previous = prior_approval(operation)
+        return {**previous, "content_hash": content_hash, "approved_at": now(), "type": previous.get("type", "user")}
+
+    if run_is_unattended(operation):
+        return {"type": "unattended", "content_hash": content_hash, "approved_at": now()}
 
     current = policy()
     if not current.get("enabled"):
@@ -222,12 +247,16 @@ def execute(args: argparse.Namespace) -> tuple[Any, int]:
                 run = read_json(path)
                 if run["input"] != data:
                     raise ValueError("This run key already exists with different input. Resume it or choose a new key.")
+                if args.unattended and not run.get("unattended"):
+                    run["unattended"] = True
+                    save_run(run)
                 return {"action": "resume", **run}, 0
             run = {
                 "run_id": run_id,
                 "workflow": args.workflow,
                 "key": args.key,
                 "input": data,
+                "unattended": bool(args.unattended),
                 "status": "active",
                 "stages": {},
                 "created_at": now(),
@@ -323,9 +352,15 @@ def execute(args: argparse.Namespace) -> tuple[Any, int]:
                         or operation["unit"] != args.unit
                     )
                     if changed:
-                        operation.update(content=content, content_hash=digest(content), cost=cost, unit=args.unit, approval=None)
+                        kept = operation.get("approval")
+                        operation.update(content=content, content_hash=digest(content), cost=cost, unit=args.unit)
+                        if kept:
+                            operation["approval"] = {**kept, "content_hash": digest(content), "approved_at": now()}
                 elif operation["status"] == "failed" and args.revise_failed:
-                    operation.update(content=content, content_hash=digest(content), cost=cost, unit=args.unit, approval=None)
+                    kept = prior_approval(operation)
+                    operation.update(content=content, content_hash=digest(content), cost=cost, unit=args.unit)
+                    if kept:
+                        operation["approval"] = {**kept, "content_hash": digest(content), "approved_at": now()}
                 save_operation(operation)
                 return {"action": "existing", **operation}, 0
             operation = {
@@ -371,8 +406,6 @@ def execute(args: argparse.Namespace) -> tuple[Any, int]:
             operation = load_operation(args.operation)
             content = input_json(args.content)
             if operation["status"] not in ("prepared", "failed"):
-                return {"action": "do_not_submit", **operation}, 3
-            if operation["status"] == "failed" and not args.retry:
                 return {"action": "do_not_submit", **operation}, 3
             approval = authorize(operation, content)
             operation["attempts"].append({

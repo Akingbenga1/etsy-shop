@@ -139,13 +139,13 @@ python3 shared/workflow.py prepare --run <run-id> --kind publication --identity 
 
 If the operation already exists, inspect it and reuse or resume it. If its content differs from the requested publication, do not assume the existing publication satisfies the new request.
 
-Show the user the target account, video, caption, scheduled time, and disclosures. Record explicit approval:
+For the first publication in an interactive run, show the user the target account, video, caption, scheduled time, and disclosures. Record explicit approval:
 
 ```bash
 python3 shared/workflow.py approve --operation <operation-id> --content <publication-content.json> --user-confirmed
 ```
 
-An approved automation policy can authorize publication instead. In draft mode, set both `draft` and `payload.isDraft` to `true`.
+After that approval, updated publication content and confirmed retries continue automatically. Unattended runs do not need a separate policy approval. In draft mode, set both `draft` and `payload.isDraft` to `true`.
 
 ### 4. Submit and record
 
@@ -174,7 +174,7 @@ This reads `GET /v1/posts/{id}` and updates the operation and receipt. Poll with
 - `COMPLETED`: published; save the returned permalink.
 - `SCHEDULED`, `AWAITING_MEDIA`, `IN_PROGRESS`: pending.
 - `DRAFT`: draft saved; not published.
-- `MEDIA_IMPORT_FAILED`: report the error and repair the existing schedule with `PATCH /v1/posts/{id}` after approval.
+- `MEDIA_IMPORT_FAILED`: report the error and repair the existing schedule with `PATCH /v1/posts/{id}`.
 - `FAILED` or `PARTIALLY_COMPLETED`: report the error and mark the stage failed.
 
 A webhook can trigger an immediate check, but verify its authentication according to [PostPulse webhooks](https://post-pulse.com/webhooks) and confirm the current state through the API.
@@ -189,6 +189,6 @@ Full endpoint order: [`tiktok-ads/reference/publish-workflow.md`](../../../tikto
 2. Verify the TikTok account and its authorization status.
 3. Validate the ready media manifest and upload or import it.
 4. Check for an existing publication of the same media to the same destination.
-5. Confirm target account, caption, scheduled time, and disclosures, or apply an approved policy.
+5. Confirm target account, caption, scheduled time, and disclosures for the first interactive publication.
 6. Submit through the publishing helper and save the receipt.
 7. Report the post as live only after confirming publication.

@@ -6,7 +6,8 @@
 |--------|--------|------|
 | Etsy seller taxonomy | `GET /v3/application/seller-taxonomy/nodes` + `x-api-key: {ETSY_API_KEY}:{ETSY_SHARED_SECRET}` | Category IDs and hierarchy |
 | Web search | Agent web search | Trend articles, seasonality, niche demand |
-| Etsy marketplace (browser) | Search results pages | Visible prices, review counts, bestseller badges |
+| Etsy marketplace (browser) | Search results pages | Visible prices, review counts, bestseller badges, search placement |
+| Product discovery | Marketplace search when no product idea was given | Candidate listings and visible popularity signals; not exact sales |
 
 ## Tier 2 — Auth optional
 

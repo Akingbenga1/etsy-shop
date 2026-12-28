@@ -14,7 +14,7 @@ Coordinate independent adapters using **`shop-orchestration`**:
 1. **`ugc-higgsfield-generate`** produces and verifies a video.
 2. **`tiktok-ads-upload`** uploads the video, obtains approval, schedules the promotional post, and checks publication.
 
-If the user also requests market research, run **`etsy-market-research`** first and pass its [`research-brief`](../../../contracts/research-brief.schema.json) to generation.
+If the user also requests market research, or gives no product idea, run **`etsy-market-research`** first. Pass only a ready [`research-brief`](../../../contracts/research-brief.schema.json) to generation. If research returns a discovery shortlist, wait for the user to choose a product.
 
 The media boundary is [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json). Do not bypass it by copying incidental tool output between steps.
 
@@ -54,14 +54,14 @@ Follow **`tiktok-ads-upload`** with the same run ID and manifest. The publishing
 
 ## Required confirmation boundary
 
-Ask for explicit confirmation of the prepared publication unless the user has approved an automation policy covering that destination and action. The original generation request alone does not authorize publication.
+Ask for explicit confirmation of the first prepared publication in an interactive run. After that approval, content updates and confirmed retries continue automatically. Unattended runs do not need a separate policy approval. The original generation request alone does not authorize the first publication.
 
 Do not publish if:
 
 - commercial or AI-content disclosure is unresolved;
 - the target account is unclear;
 - the scheduled time is unclear or has passed;
-- neither explicit confirmation nor a valid policy authorizes the publication.
+- the first interactive publication has not been confirmed, and the run is not unattended.
 
 ## Phase 3 — Schedule and verify
 

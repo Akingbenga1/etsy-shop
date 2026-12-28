@@ -27,7 +27,7 @@ A skill-based, directory-driven workspace for AI agent orchestration of Etsy sho
 | Folder | Skill | Invoke for |
 |--------|-------|------------|
 | [`etsy-shop/`](etsy-shop/) | `etsy-store-connect` | Connect shop, view listings |
-| [`etsy-research/`](etsy-research/) | `etsy-market-research` | Trends, keywords, competitor research |
+| [`etsy-research/`](etsy-research/) | `etsy-market-research` | Product discovery, trends, keywords, competitor research |
 | [`ugc-higgsfield/`](ugc-higgsfield/) | `ugc-higgsfield-generate` | AI UGC ad videos |
 | [`tiktok-ads/`](tiktok-ads/) | `tiktok-ads-upload` | Publish promotional posts via PostPulse |
 
@@ -43,7 +43,7 @@ etsy-market-research → ugc-higgsfield-generate → tiktok-ads-upload
                               ugc-to-tiktok-pipeline
 ```
 
-Research produces [`contracts/research-brief.schema.json`](contracts/research-brief.schema.json); UGC produces video; TikTok skill publishes an organic promotional post and verifies its final status. Paid TikTok Ads Manager campaigns are not part of this pipeline.
+If no product is named, research first returns a discovery shortlist and waits for a choice. A ready research brief uses [`contracts/research-brief.schema.json`](contracts/research-brief.schema.json); UGC produces video; TikTok skill publishes an organic promotional post and verifies its final status. Paid TikTok Ads Manager campaigns are not part of this pipeline.
 
 ## Agent configuration
 

@@ -38,7 +38,7 @@ python3 shared/workflow.py run-show --run <run-id>
 python3 shared/workflow.py artifact --run <run-id> --name research-brief.json
 ```
 
-The input should identify the product or topic and any requested starting stage. Store only non-secret data in run records. A different input requires a different campaign key.
+The input should identify the product or topic when one is known, and any requested starting stage. If no product idea is given, start research in discovery mode instead of waiting for a product. Store only non-secret data in run records. A different input requires a different campaign key.
 
 Standalone skills also create a run when the caller has not supplied one.
 
@@ -46,11 +46,11 @@ Standalone skills also create a run when the caller has not supplied one.
 
 | Stage | Skill | Handoff |
 |-------|-------|---------|
-| `research` | `etsy-market-research` | `research-brief.json`, validated against [`contracts/research-brief.schema.json`](../../../contracts/research-brief.schema.json) |
+| `research` | `etsy-market-research` | Discovery or ready `research-brief.json`, validated against [`contracts/research-brief.schema.json`](../../../contracts/research-brief.schema.json) |
 | `generation` | `ugc-higgsfield-generate` | `media.json`, validated against [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json) |
 | `publication` | `tiktok-ads-upload` | Publication receipt and confirmed final status |
 
-Use `etsy-store-connect` when the run needs product details, images, or shop URLs. A run may start at a later stage if the user supplies a valid handoff. Mark stages that were intentionally omitted as `skipped`.
+Use `etsy-store-connect` when the run needs product details, images, or shop URLs. If the shop has no usable product, or the user gave no product idea, run research discovery and wait for a choice. Do not start generation from a discovery brief. A run may start at a later stage if the user supplies a valid ready handoff. Mark stages that were intentionally omitted as `skipped`.
 
 For each stage:
 
@@ -63,7 +63,7 @@ For each stage:
 python3 shared/workflow.py stage --run <run-id> --stage research --status succeeded --artifact <absolute-path>
 ```
 
-Stop at missing credentials, unavailable tools, or required approvals, and mark the stage `waiting` or `failed` with a useful note. Preserve completed artifacts.
+Stop at missing credentials, unavailable tools, required approvals, or an unchosen discovery shortlist, and mark the stage `waiting` or `failed` with a useful note. Preserve completed artifacts.
 
 ## External operations and duplicate prevention
 
@@ -77,7 +77,7 @@ python3 shared/workflow.py prepare --run <run-id> --kind generation --identity <
 ```
 
 3. Inspect the returned operation. If it already exists, resume or reuse it. Never change an identity merely to bypass an existing operation. Create a new identity only when the user explicitly requests a separate generation or publication.
-4. Obtain approval as described below.
+4. Obtain the first interactive approval when it is still required, as described below.
 5. Immediately before the external call, record the intent:
 
 ```bash
@@ -96,37 +96,39 @@ python3 shared/workflow.py update --operation <operation-id> --status submitted 
 
 | State | Recovery |
 |-------|----------|
-| `prepared` | Obtain approval and begin |
+| `prepared` | Obtain the first interactive approval if still required, then begin |
 | `submitting` or `unknown` | Check the provider; do not submit again |
 | `submitted` | Poll the recorded provider job |
 | `draft` | Wait for the user or an authorized action on the existing draft |
 | `succeeded` | Reuse the result |
-| `failed` | Retry only after confirming no external effect occurred, with new approval or a valid policy |
+| `failed` | Retry automatically after confirming no external effect occurred, unless a completed clip already exists |
 | `rejected` | Report the provider failure; do not automatically repeat |
 | `cancelled` | Stop |
 
-If a provider confirms that a failed attempt had no effect, mark it `failed` with `--confirmed-no-effect --note <reason>`. Add `--release-cost` only if the provider also confirms there was no charge. Retry generation with `begin --retry` only when no completed clip exists for that requested generation. If a UGC video already completed and is viewable, reuse that first video. A replacement retry is allowed only after a detailed explanation of why and explicit human approval. In an automated or unattended run, no replacement retry is allowed; hand the first video to publication immediately. Retry publication with the publishing helper's `--retry`. To revise failed content, use `prepare --revise-failed`.
+If a provider confirms that a failed attempt had no effect, mark it `failed` with `--confirmed-no-effect --note <reason>`. Add `--release-cost` only if the provider also confirms there was no charge. Retry generation with `begin --retry` only when no completed clip exists for that requested generation, and do not ask for a new approval. If a UGC video already completed and is viewable, reuse that first video. A replacement retry is allowed only after a detailed explanation of why and explicit human approval. In an automated or unattended run, no replacement retry is allowed; hand the first video to publication immediately. Retry publication with the publishing helper's `--retry`. To revise failed content, use `prepare --revise-failed`.
 
 Before the first operation after upgrading, inspect legacy files in each adapter's `output/` directory and check the relevant provider for matching existing work. If a legacy result matches, stop and reuse it rather than creating a duplicate.
 
 ## Approvals
 
-Default behavior requires explicit user approval for each paid generation and each publication.
+The first paid generation and the first publication in an interactive run still need explicit user approval.
 
 ```bash
 python3 shared/workflow.py approve --operation <operation-id> --content <content.json> --user-confirmed
 ```
 
-Approval is tied to the exact content. Changing prepared content invalidates the approval.
+After that approval, updated content and confirmed retries continue automatically. Prepare the new content, then submit it without asking again.
 
-For unattended work, the user may explicitly approve a time-limited policy. Save the policy outside the repository through:
+Unattended runs started with `--unattended` do not need a separate policy approval. They may generate and publish automatically after the usual content, disclosure, and duplicate checks.
+
+An optional policy can still set spending limits or allowed destinations:
 
 ```bash
 python3 shared/workflow.py policy-set --file <policy.json>
 python3 shared/workflow.py policy-show
 ```
 
-Use [`contracts/automation-policy.example.json`](../../../contracts/automation-policy.example.json) as the template. Never enable or expand a policy without the user's explicit approval. Disable it by setting `{"enabled": false}`. Daily generation limits use UTC days and reserve the quoted cost before submission.
+Use [`contracts/automation-policy.example.json`](../../../contracts/automation-policy.example.json) as the template. Daily generation limits use UTC days and reserve the quoted cost before submission.
 
 ## Errors and retries
 

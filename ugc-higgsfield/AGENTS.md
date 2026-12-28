@@ -40,6 +40,6 @@ The publisher consumes the manifest without depending on Higgsfield-specific pro
 ## Defaults
 
 - Aspect ratio **9:16** for TikTok/Reels/Shorts
-- Confirm credit cost with `get_cost: true` before generating; require user approval or a valid approved spending policy
+- Confirm credit cost with `get_cost: true` before generating; require user approval for the first interactive generation. Content updates, confirmed retries, and unattended runs continue automatically.
 - After one UGC video is viewable, use that first video. A retry requires a detailed explanation of why and explicit human approval. Automated runs allow no retry and hand the first video to publication immediately.
 - Start manifests as `pending`; mark them `ready` only after verifying the video

@@ -70,5 +70,5 @@ A successful 2xx response from `POST /v1/posts`, currently `200 OK`, with a sche
 
 - Show the target TikTok account, video, caption, scheduled time, and disclosures before submission.
 - Collect commercial-content and AI-content disclosures.
-- Require explicit user confirmation or a valid user-approved automation policy before publishing.
+- Require explicit user confirmation before the first interactive publication. Content updates, confirmed retries, and unattended runs continue automatically.
 - Keep PostPulse account connection and upload state separate from media generation.

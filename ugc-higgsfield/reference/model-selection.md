@@ -14,7 +14,7 @@ Call `models_explore` with `action: "recommend"` when unsure.
 
 - `aspect_ratio: "9:16"` — TikTok vertical (explicit; Marketing Studio defaults 16:9)
 - `duration` — match platform (15–30s common for ads)
-- `get_cost: true` — preflight credits before user-approved generation
+- `get_cost: true` — preflight credits before generation
 - `use_unlim: true` — only when user explicitly opts into unlimited/trial balance
 
 ## Media roles

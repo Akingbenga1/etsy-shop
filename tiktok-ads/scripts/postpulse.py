@@ -203,7 +203,9 @@ def auth_complete(redirect_url: str):
             raise RuntimeError("PostPulse authorization expired; start again.")
         supplied = urllib.parse.urlsplit(redirect_url.strip())
         expected = urllib.parse.urlsplit(session["redirect_uri"])
-        if (supplied.scheme, supplied.netloc, supplied.path) != (expected.scheme, expected.netloc, expected.path):
+        supplied_origin = (supplied.scheme.lower(), supplied.netloc.lower(), supplied.path or "/")
+        expected_origin = (expected.scheme.lower(), expected.netloc.lower(), expected.path or "/")
+        if supplied_origin != expected_origin:
             raise ValueError("Redirect URL does not match the registered redirect URI.")
         params = urllib.parse.parse_qs(supplied.query)
         states = params.get("state", [])
@@ -349,8 +351,10 @@ def publish(operation_id: str, retry: bool = False):
     operation = workflow.load_operation(operation_id)
     if operation["kind"] != "publication":
         raise ValueError("Operation is not a publication.")
-    if operation["status"] not in ("prepared", "failed") or (operation["status"] == "failed" and not retry):
+    if operation["status"] not in ("prepared", "failed"):
         return {"action": "do_not_submit", "operation": operation}
+    if operation["status"] == "failed":
+        retry = True
     content = operation["content"]
     manifest_path = Path(content["manifest_path"])
     manifest = read_json(manifest_path)
@@ -360,7 +364,7 @@ def publish(operation_id: str, retry: bool = False):
     payload = content["payload"]
     scheduled = parse_time(payload["scheduledTime"])
     if not content["draft"] and scheduled <= datetime.now(timezone.utc):
-        raise ValueError("Scheduled time has passed; prepare and approve a new schedule.")
+        raise ValueError("Scheduled time has passed; prepare an updated schedule.")
     if payload.get("isDraft") is not content["draft"]:
         raise ValueError("Publication draft setting is inconsistent.")
     publications = payload.get("publications")
