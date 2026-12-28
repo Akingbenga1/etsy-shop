@@ -178,6 +178,45 @@ class SharedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_contract("research-brief", incomplete)
 
+    def test_listing_operation_and_contract(self):
+        run, _ = self.call("run-start", "--workflow", "test", "--key", "listing")
+        identity = self.file("listing-identity.json", {"shop_id": "1", "title": "Product"})
+        content = self.file("listing-content.json", {
+            "title": "Product",
+            "activate": False,
+            "images": [{"path": "/tmp/product.png", "source": "uploaded"}],
+        })
+        op, _ = self.call(
+            "prepare", "--run", run["run_id"], "--kind", "listing",
+            "--identity", identity, "--content", content,
+        )
+        operation = op["operation_id"]
+        with self.assertRaises(PermissionError):
+            self.call("begin", "--operation", operation, "--content", content)
+        self.call("approve", "--operation", operation, "--content", content, "--user-confirmed")
+        started, code = self.call("begin", "--operation", operation, "--content", content)
+        self.assertEqual((started["action"], code), ("submit_once", 0))
+        listing = {
+            "contract_version": "1.0",
+            "run_id": run["run_id"],
+            "shop_id": "1",
+            "listing_id": "2",
+            "state": "draft",
+            "title": "Product",
+            "url": "https://example.com/listing/2",
+            "image_count": 1,
+            "images": [{
+                "local_path": "/tmp/product.png",
+                "sha256": "a" * 64,
+                "source": "generated",
+            }],
+            "verification": {"status": "ready", "checked_at": "2030-01-01T00:00:00Z"},
+        }
+        validate_contract("shop-listing", listing)
+        listing["images"] = []
+        with self.assertRaises(ValueError):
+            validate_contract("shop-listing", listing)
+
     def test_skill_links_and_json_files(self):
 
         for path in ROOT.rglob("*"):

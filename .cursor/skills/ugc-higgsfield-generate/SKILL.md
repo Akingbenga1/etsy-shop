@@ -35,7 +35,7 @@ If a research handoff exists, validate it:
 python3 shared/validation.py research-brief <research-brief.json>
 ```
 
-Require `status: "ready"` and a filled `subject`. If the brief is still `discovery`, stop and wait for the user to choose a product. Copy the ready `subject` unchanged into the media manifest. Use its audience, keywords, and selected recommendation to write the creative brief.
+Require `status: "ready"` and a filled `subject`. If the brief is still `discovery`, stop and wait for the user to choose a product. If a verified shop listing exists, use that listing as the media `subject`. Otherwise copy the ready research `subject` only when it is the user's own product. Do not promote a competitor listing. Use the brief's audience, keywords, and selected recommendation to write the creative brief.
 
 Fill from user input using [`config/ugc-brief.example.json`](../../../ugc-higgsfield/config/ugc-brief.example.json):
 - product_name, hook, target_audience, call_to_action, aspect_ratio (default **9:16**)

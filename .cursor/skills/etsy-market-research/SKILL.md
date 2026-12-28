@@ -23,7 +23,7 @@ Read-only research workflow. Artifacts: [`etsy-research/`](../../../etsy-researc
 ## Not in scope
 
 - Connecting to the user's shop (use **`etsy-store-connect`**)
-- Creating or editing listings
+- Creating or editing listings (use **`etsy-listing-create`**)
 - Claiming exact sales or revenue numbers from public data
 - Choosing a product for generation or publication without the user's selection
 
@@ -105,6 +105,8 @@ For standalone exploratory research without a later handoff, save the report and
 
 Present a summary to the user with a link to the full report.
 
+If the chosen product is not already a listing in the user's shop, the next step is **`etsy-listing-create`**. A competitor listing in the research brief is a market example, not the shop product to promote.
+
 ## Checklist
 
 1. If no product idea was given, discover candidate products first.
@@ -113,4 +115,4 @@ Present a summary to the user with a link to the full report.
 4. Label estimates vs verified data. Do not claim exact sales.
 5. Save the report before claiming delivery.
 6. Recommend concrete next actions (listing angles, keywords, price range).
-7. Validate the structured handoff. Pass only a `ready` brief to media generation.
+7. Validate the structured handoff. Pass only a `ready` brief onward. If the shop still needs a listing, create it before media generation.

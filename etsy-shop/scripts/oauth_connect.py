@@ -67,7 +67,7 @@ def start() -> int:
         "response_type": "code",
         "client_id": creds["ETSY_API_KEY"],
         "redirect_uri": redirect,
-        "scope": "listings_r shops_r",
+        "scope": "listings_r listings_w shops_r",
         "state": state,
         "code_challenge": challenge,
         "code_challenge_method": "S256",

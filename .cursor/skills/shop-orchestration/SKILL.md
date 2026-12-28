@@ -2,8 +2,8 @@
 name: shop-orchestration
 description: >-
   Coordinate directory-based agent skills through persistent, resumable runs.
-  Use for end-to-end research, media generation, and publishing, scheduled or
-  unattended runs, approval policies, and resuming interrupted work.
+  Use for end-to-end research, listing creation, media generation, and publishing,
+  scheduled or unattended runs, approval policies, and resuming interrupted work.
 ---
 
 # Shop Orchestration
@@ -47,10 +47,11 @@ Standalone skills also create a run when the caller has not supplied one.
 | Stage | Skill | Handoff |
 |-------|-------|---------|
 | `research` | `etsy-market-research` | Discovery or ready `research-brief.json`, validated against [`contracts/research-brief.schema.json`](../../../contracts/research-brief.schema.json) |
+| `listing` | `etsy-listing-create` | `listing.json`, validated against [`contracts/shop-listing.schema.json`](../../../contracts/shop-listing.schema.json) |
 | `generation` | `ugc-higgsfield-generate` | `media.json`, validated against [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json) |
 | `publication` | `tiktok-ads-upload` | Publication receipt and confirmed final status |
 
-Use `etsy-store-connect` when the run needs product details, images, or shop URLs. If the shop has no usable product, or the user gave no product idea, run research discovery and wait for a choice. Do not start generation from a discovery brief. A run may start at a later stage if the user supplies a valid ready handoff. Mark stages that were intentionally omitted as `skipped`.
+Use `etsy-store-connect` when the run needs product details, images, or shop URLs. If the shop has no usable product, or the user gave no product idea, run research discovery and wait for a choice. After a product is chosen, create a shop listing with `etsy-listing-create` when that product is not already live in the shop. Listing images may be uploaded by the user or generated for the product. Do not start generation from a discovery brief, and do not promote a competitor listing as the shop product. A run may start at a later stage if the user supplies a valid ready handoff. Mark stages that were intentionally omitted as `skipped`.
 
 For each stage:
 
@@ -67,7 +68,7 @@ Stop at missing credentials, unavailable tools, required approvals, or an unchos
 
 ## External operations and duplicate prevention
 
-Every paid generation and every publication uses a durable operation record.
+Every paid generation, every listing creation, and every publication uses a durable operation record.
 
 1. Create an identity JSON file and a content JSON file in the run's artifact directory.
 2. Prepare the operation:
@@ -76,7 +77,7 @@ Every paid generation and every publication uses a durable operation record.
 python3 shared/workflow.py prepare --run <run-id> --kind generation --identity <identity.json> --content <content.json> --cost <quoted-cost> --unit credits
 ```
 
-3. Inspect the returned operation. If it already exists, resume or reuse it. Never change an identity merely to bypass an existing operation. Create a new identity only when the user explicitly requests a separate generation or publication.
+3. Inspect the returned operation. If it already exists, resume or reuse it. Never change an identity merely to bypass an existing operation. Create a new identity only when the user explicitly requests a separate generation, listing, or publication.
 4. Obtain the first interactive approval when it is still required, as described below.
 5. Immediately before the external call, record the intent:
 
@@ -111,7 +112,7 @@ Before the first operation after upgrading, inspect legacy files in each adapter
 
 ## Approvals
 
-The first paid generation and the first publication in an interactive run still need explicit user approval.
+The first paid generation, the first listing creation, and the first publication in an interactive run still need explicit user approval.
 
 ```bash
 python3 shared/workflow.py approve --operation <operation-id> --content <content.json> --user-confirmed
@@ -119,7 +120,7 @@ python3 shared/workflow.py approve --operation <operation-id> --content <content
 
 After that approval, updated content and confirmed retries continue automatically. Prepare the new content, then submit it without asking again.
 
-Unattended runs started with `--unattended` do not need a separate policy approval. They may generate and publish automatically after the usual content, disclosure, and duplicate checks.
+Unattended runs started with `--unattended` do not need a separate policy approval. They may create listings, generate, and publish automatically after the usual content, disclosure, and duplicate checks.
 
 An optional policy can still set spending limits or allowed destinations:
 
@@ -135,7 +136,7 @@ Use [`contracts/automation-policy.example.json`](../../../contracts/automation-p
 - Retry safe read requests on HTTP 408, 429, and 5xx, and on transient network errors.
 - Use at most four attempts with exponential backoff and jitter; honor `Retry-After`.
 - If the requested delay exceeds 60 seconds, pause the run and resume later.
-- Do not blindly retry generation, publication, uploads, or token rotation after a timeout or server error. Reconcile the outcome first.
+- Do not blindly retry generation, listing creation, publication, uploads, or token rotation after a timeout or server error. Reconcile the outcome first.
 - On invalid credentials or revoked authorization, pause and request reconnection.
 
 ## Scheduling and completion

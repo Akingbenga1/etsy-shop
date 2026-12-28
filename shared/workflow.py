@@ -169,6 +169,13 @@ def authorize(operation: dict, content: dict) -> dict:
             raise ValueError("Publication destination is required.")
         if not isinstance(content.get("draft"), bool):
             raise ValueError("Publication content must specify whether it is a draft.")
+    if kind == "listing":
+        if not isinstance(content.get("title"), str) or not content["title"].strip():
+            raise ValueError("Listing title is required.")
+        if not isinstance(content.get("images"), list) or not content["images"]:
+            raise ValueError("At least one listing image is required.")
+        if not isinstance(content.get("activate"), bool):
+            raise ValueError("Listing content must specify whether it should go live.")
 
     approval = operation.get("approval")
     if approval:
@@ -206,6 +213,8 @@ def authorize(operation: dict, content: dict) -> dict:
                 raise PermissionError("The automation policy allows drafts only.")
         elif rules["mode"] != "preapproved":
             raise PermissionError("Explicit user approval is required for publication.")
+    elif kind == "listing":
+        raise PermissionError("Explicit user approval is required.")
     else:
         raise PermissionError("Explicit user approval is required.")
     return {"type": "policy", "policy_id": current["id"], "content_hash": content_hash, "approved_at": now()}
@@ -485,7 +494,7 @@ def parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("prepare")
     s.add_argument("--run", required=True)
-    s.add_argument("--kind", required=True, choices=("generation", "publication"))
+    s.add_argument("--kind", required=True, choices=("generation", "publication", "listing"))
     s.add_argument("--identity", required=True)
     s.add_argument("--content", required=True)
     s.add_argument("--cost", type=float, default=None)

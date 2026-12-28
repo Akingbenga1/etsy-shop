@@ -14,7 +14,7 @@ Coordinate independent adapters using **`shop-orchestration`**:
 1. **`ugc-higgsfield-generate`** produces and verifies a video.
 2. **`tiktok-ads-upload`** uploads the video, obtains approval, schedules the promotional post, and checks publication.
 
-If the user also requests market research, or gives no product idea, run **`etsy-market-research`** first. Pass only a ready [`research-brief`](../../../contracts/research-brief.schema.json) to generation. If research returns a discovery shortlist, wait for the user to choose a product.
+If the user also requests market research, or gives no product idea, run **`etsy-market-research`** first. If research returns a discovery shortlist, wait for the user to choose a product. If the chosen product is not already a shop listing, run **`etsy-listing-create`** and pass only a verified [`shop-listing`](../../../contracts/shop-listing.schema.json) into generation. Pass only a ready [`research-brief`](../../../contracts/research-brief.schema.json) for audience and creative direction.
 
 The media boundary is [`contracts/publishable-media.schema.json`](../../../contracts/publishable-media.schema.json). Do not bypass it by copying incidental tool output between steps.
 
@@ -22,7 +22,7 @@ The media boundary is [`contracts/publishable-media.schema.json`](../../../contr
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| UGC brief + authenticated Higgsfield + PostPulse-connected TikTok | One coordinated, resumable generation and publication | Ready media manifest + confirmed TikTok publication |
+| Shop listing or UGC brief + authenticated Higgsfield + PostPulse-connected TikTok | One coordinated, resumable generation and publication | Ready media manifest + confirmed TikTok publication |
 | Missing authentication or tool capability | Stop at the affected adapter | Named setup action; no false success |
 | Interrupted operation | Resume from persistent run and operation records | No duplicate generation or publication |
 
@@ -85,6 +85,7 @@ Check the result using `python3 tiktok-ads/scripts/postpulse.py check --operatio
 
 All artifacts are stored in the run directory returned by `python3 shared/workflow.py artifact`:
 
+- `listing.json` when a shop listing was created
 - `media.json`
 - `publication-identity.json` and `publication-content.json`
 - `publication-<operation-prefix>.json`

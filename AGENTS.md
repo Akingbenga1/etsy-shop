@@ -27,23 +27,24 @@ A skill-based, directory-driven workspace for AI agent orchestration of Etsy sho
 | Folder | Skill | Invoke for |
 |--------|-------|------------|
 | [`etsy-shop/`](etsy-shop/) | `etsy-store-connect` | Connect shop, view listings |
+| [`etsy-shop/`](etsy-shop/) | `etsy-listing-create` | Create a listing from uploaded or generated images |
 | [`etsy-research/`](etsy-research/) | `etsy-market-research` | Product discovery, trends, keywords, competitor research |
 | [`ugc-higgsfield/`](ugc-higgsfield/) | `ugc-higgsfield-generate` | AI UGC ad videos |
 | [`tiktok-ads/`](tiktok-ads/) | `tiktok-ads-upload` | Publish promotional posts via PostPulse |
 
-Cross-adapter workflow: **`shop-orchestration`** coordinates research, generation, and publishing. **`ugc-to-tiktok-pipeline`** generates a Higgsfield video, hands it off through [`contracts/publishable-media.schema.json`](contracts/publishable-media.schema.json), then publishes and verifies it on TikTok.
+Cross-adapter workflow: **`shop-orchestration`** coordinates research, listing creation, generation, and publishing. **`ugc-to-tiktok-pipeline`** generates a Higgsfield video, hands it off through [`contracts/publishable-media.schema.json`](contracts/publishable-media.schema.json), then publishes and verifies it on TikTok.
 
 Each adapter has its own `AGENTS.md` with layout and credential rules.
 
 ## Typical pipeline
 
 ```
-etsy-market-research → ugc-higgsfield-generate → tiktok-ads-upload
-                            \____________________________/
-                              ugc-to-tiktok-pipeline
+etsy-market-research → etsy-listing-create → ugc-higgsfield-generate → tiktok-ads-upload
+                                              \____________________________/
+                                                ugc-to-tiktok-pipeline
 ```
 
-If no product is named, research first returns a discovery shortlist and waits for a choice. A ready research brief uses [`contracts/research-brief.schema.json`](contracts/research-brief.schema.json); UGC produces video; TikTok skill publishes an organic promotional post and verifies its final status. Paid TikTok Ads Manager campaigns are not part of this pipeline.
+If no product is named, research first returns a discovery shortlist and waits for a choice. A ready research brief uses [`contracts/research-brief.schema.json`](contracts/research-brief.schema.json). If the chosen product is not already a shop listing, **`etsy-listing-create`** creates one from uploaded or generated images and saves [`contracts/shop-listing.schema.json`](contracts/shop-listing.schema.json). Later video and publishing steps use that shop listing. UGC produces video; TikTok skill publishes an organic promotional post and verifies its final status. Paid TikTok Ads Manager campaigns are not part of this pipeline.
 
 ## Agent configuration
 
@@ -77,8 +78,10 @@ python3 shared/workflow.py run-list --open                 # list unfinished run
 python3 etsy-shop/scripts/oauth_connect.py start           # begin Etsy authorization
 python3 etsy-shop/scripts/refresh_token.py --if-needed     # renew Etsy access token if needed
 python3 etsy-shop/scripts/verify_connection.py             # Etsy store connection
+python3 etsy-shop/scripts/create_listing.py profiles       # shipping and processing profiles
 python3 etsy-research/scripts/fetch_taxonomy.py            # save complete category taxonomy
 python3 shared/validation.py publishable-media <file>      # validate media handoff
+python3 shared/validation.py shop-listing <file>           # validate listing handoff
 python3 -m unittest discover -s tests -v                   # offline tests
 ```
 

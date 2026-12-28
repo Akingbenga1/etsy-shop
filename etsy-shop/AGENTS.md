@@ -18,12 +18,13 @@ etsy-shop/
     ├── oauth_pkce.py
     ├── oauth_store.py
     ├── refresh_token.py
-    └── verify_connection.py
+    ├── verify_connection.py
+    └── create_listing.py
 ```
 
 ## Agent skill
 
-Workflow instructions for connecting and viewing listings live in the project skill **`etsy-store-connect`**.
+Workflow instructions for connecting and viewing listings live in the project skill **`etsy-store-connect`**. Creating a listing from uploaded or generated images lives in **`etsy-listing-create`**.
 
 ## Credentials (Twelve-Factor)
 
@@ -53,9 +54,10 @@ python3 etsy-shop/scripts/refresh_token.py --stay-on
 ```bash
 python3 etsy-shop/scripts/verify_connection.py
 python3 etsy-shop/scripts/verify_connection.py --list-listings
+python3 etsy-shop/scripts/create_listing.py profiles
 ```
 
-Exit code `0` with shop name and listing count means the adapter is connected.
+Exit code `0` with shop name and listing count means the adapter is connected. Creating a listing requires listing write permission and a verified read-back of the listing ID and images.
 
 ## API surface
 
