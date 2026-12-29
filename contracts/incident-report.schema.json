@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Incident report",
+  "type": "object",
+  "required": ["contract_version", "incident_id", "severity", "summary", "occurred_at"],
+  "properties": {
+    "contract_version": {"const": "1.0"},
+    "incident_id": {"type": "string", "minLength": 1},
+    "severity": {"enum": ["low", "medium", "critical"]},
+    "run_id": {"type": "string", "minLength": 1},
+    "stage": {"type": "string", "minLength": 1},
+    "summary": {"type": "string", "minLength": 1},
+    "details": {"type": "string"},
+    "action_needed": {"type": "string"},
+    "occurred_at": {"type": "string", "format": "date-time"}
+  },
+  "additionalProperties": false
+}

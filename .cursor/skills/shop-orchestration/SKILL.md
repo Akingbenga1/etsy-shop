@@ -66,6 +66,8 @@ python3 shared/workflow.py stage --run <run-id> --stage research --status succee
 
 Stop at missing credentials, unavailable tools, required approvals, or an unchosen discovery shortlist, and mark the stage `waiting` or `failed` with a useful note. Preserve completed artifacts.
 
+When a stage stops on a medium or critical problem, invoke **`incident-email-report`** with a stable incident identity for that run, stage, and problem. A normal wait for a user choice or a still-scheduled result is low severity and does not require email.
+
 ## External operations and duplicate prevention
 
 Every paid generation, every listing creation, and every publication uses a durable operation record.

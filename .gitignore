@@ -3,6 +3,7 @@
 .env.local
 .env.*.local
 **/credentials.local.json
+**/recipients.local.json
 **/publish-defaults.local.json
 **/*-publish-request.local.json
 **/research-queries.local.json
