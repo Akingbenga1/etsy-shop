@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -216,6 +217,42 @@ class SharedTests(unittest.TestCase):
         listing["images"] = []
         with self.assertRaises(ValueError):
             validate_contract("shop-listing", listing)
+
+    def test_shared_modules_do_not_shadow_stdlib(self):
+        stdlib = set(getattr(sys, "stdlib_module_names", ()))
+        self.assertTrue(stdlib, "This Python version must expose standard library module names.")
+        shared = ROOT / "shared"
+        collisions = []
+        for path in shared.iterdir():
+            name = path.stem if path.suffix == ".py" else path.name
+            if name.startswith("_") or name == "__pycache__":
+                continue
+            if name in stdlib:
+                collisions.append(path.name)
+        self.assertEqual(collisions, [], "Shared modules must not use standard library names.")
+
+    def test_shared_clis_start_when_launched_as_files(self):
+        validation = subprocess.run(
+            [sys.executable, str(ROOT / "shared" / "validation.py"), "publishable-media", str(self.base / "missing.json")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotIn("ModuleNotFoundError", validation.stderr)
+        self.assertEqual(validation.returncode, 1)
+        self.assertIn("FAIL:", validation.stderr)
+
+        workflow = subprocess.run(
+            [sys.executable, str(ROOT / "shared" / "workflow.py"), "storage"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(workflow.returncode, 0, workflow.stderr)
+        payload = json.loads(workflow.stdout)
+        self.assertIn("path", payload)
 
     def test_skill_links_and_json_files(self):
 

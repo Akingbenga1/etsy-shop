@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent))
 
 from shared import credentials, workflow
-from shared.http import RequestError, request_json
+from shared.http_client import RequestError, request_json
 from shared.storage import file_lock, now, parse_time, read_json, state_root, write_json
 from shared.validation import check_media
 
