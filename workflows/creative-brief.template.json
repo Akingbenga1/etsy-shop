@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.1",
+  "contract_version": "1.2",
   "run_id": "",
   "subject_id": "",
   "period": "",
@@ -12,18 +12,26 @@
     "hook_line": "",
     "gender": "",
     "appearance": "",
+    "complexion": "",
     "clothing": "",
+    "wardrobe_type": "",
     "environment": "",
+    "setting_type": "",
     "tone": "",
+    "delivery": "",
     "body_language": "",
     "shot_focus": ""
   },
   "style_range": {
     "genders": [],
     "appearances": [],
+    "complexions": [],
     "clothing": [],
+    "wardrobe_types": [],
     "environments": [],
+    "setting_types": [],
     "tones": [],
+    "deliveries": [],
     "body_languages": [],
     "shot_focuses": []
   }

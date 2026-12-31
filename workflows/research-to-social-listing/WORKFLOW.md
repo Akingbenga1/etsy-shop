@@ -38,7 +38,7 @@ Collect these before the matching stage. Do not invent product facts.
 - Selected recommendation and confirmed product facts: title basis, materials, colors, personalization, price, quantity, and whether the listing stays a draft or goes live
 - Listing image: an uploaded image, or a complete image brief for generation
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
-- Style range for gender, appearance, clothing, environment, tone, body language, and shot focus
+- Style range for gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, body language, and shot focus
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 ## Sequence
@@ -57,9 +57,9 @@ Collect these before the matching stage. Do not invent product facts.
    4. When step 1 or step 2 reuses a saved brief, record stage `creative` from that brief and skip a new style choice.
    5. When a new video is being generated, look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
    6. Write the base `creative-brief.json` from the listing, the research brief when it exists, and the style range.
-   7. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must differ from the previous saved style, including when the new video is on the same UTC day.
+   7. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must change complexion, wardrobe type, setting type, and delivery, and it must differ from the previous saved style, including when the new video is on the same UTC day.
    8. Record stage `creative` only after the brief validates, including the previous-style check when a prior saved style exists.
-9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
+9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
 10. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 11. Finish the run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded. Stage `research` must also have succeeded on the first listing run.
 
@@ -67,7 +67,7 @@ Collect these before the matching stage. Do not invent product facts.
 
 - Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
 - Read the previous saved prompt and style for this listing. Do not open the previous video.
-- Choose the next style at random so it is not the same as that previous saved style.
+- Choose the next style at random from the wider saved range so complexion, wardrobe type, setting type, and delivery change.
 - A later video reuses the same listing. It does not create a second listing for the same request key.
 - An unattended run keeps one video per listing and UTC day.
 - An unattended later run continues only when a saved style range already exists. If a previous video exists, its saved brief and prompt must also exist. If none exists, stop and report that gap.

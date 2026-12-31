@@ -7,7 +7,7 @@ Every workflow that generates a promotional video uses this rule. Skills stay un
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
 | Subject, product facts, and a first creative source | One complete brief and one saved generation record | Saved brief, prompt, and style for that subject |
-| A new video for the same subject | The new style is chosen from the previous saved prompt and brief | The new style is not the same as the previous saved style |
+| A new video for the same subject | The new style is chosen from a wider saved range and the previous saved prompt and brief | The new style changes complexion, wardrobe type, setting type, and delivery, and it is not the same as the previous saved style |
 | Saved records from earlier workflow or skill runs | Those records are the only source of the previous style | The previous video file is not opened or watched |
 | A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
 | An automated run after that subject already has a video for the current UTC day | The day's saved brief, video, and publication are reused | One automated video for that subject and day |
@@ -20,16 +20,22 @@ Vary these factors together. The attention hook is one factor, and it is not the
 
 - `hook_type` and `hook_line`: the opening attention hook
 - `gender`: the presenter's gender
-- `appearance`: the presenter's visible race and look
+- `appearance`: the presenter's visible look
+- `complexion`: the presenter's visible race or complexion class
 - `clothing`: what the presenter wears
+- `wardrobe_type`: the clothing category, such as casual, formal, or workwear
 - `environment`: the place around the presenter
-- `tone`: the delivery
+- `setting_type`: the setting category, such as indoor room, outdoor street, or studio
+- `tone`: the spoken mood
+- `delivery`: the delivery register, such as warm, direct, or curious
 - `body_language`: how the presenter moves and holds the product
 - `shot_focus`: what the video must show
 
 Keep product name, product facts, and the call to action stable unless the seller changes them.
 
-Each varied factor needs at least two truthful options in the saved style range. Write appearance as a visible look. Do not attach product claims, stereotypes, or invented personal stories to a presenter's gender, race, or clothing.
+Gender needs at least two truthful options. Appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language each need at least three truthful options in the saved style range. A new video must change complexion, wardrobe type, setting type, and delivery, not only the next unused nearby look. Write appearance and complexion as visible traits. Do not attach product claims, stereotypes, or invented personal stories to a presenter's gender, race, complexion, or clothing.
+
+If the previous saved style has no complexion, wardrobe type, setting type, or delivery, still write the wider range and choose those new fields so the new look is visibly different from the saved appearance, clothing, environment, and tone. After that style is saved, later videos must change the saved distance fields.
 
 ## Attention hooks
 
@@ -74,7 +80,7 @@ python3 shared/creative_style.py previous --subject <subject-id>
 python3 shared/creative_style.py next --subject <subject-id> --base <creative-brief.json> --hook-line <new-opening-line> --out <creative-brief.json>
 ```
 
-8. The random choice changes the hook type, gender, appearance, clothing, environment, tone, and body language. Shot focus also changes when the range has another truthful option.
+8. The random choice changes the hook type, gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language. Shot focus also changes when the range has another truthful option.
 9. Confirm the new brief against the previous saved brief before any video spend:
 
 ```bash
@@ -85,7 +91,7 @@ python3 shared/validation.py creative-brief <creative-brief.json> --previous <pr
 
 ## Generation handoff
 
-- Pass the confirmed brief into generation. The prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language.
+- Pass the confirmed brief into generation. The prompt and character reference must match that brief's gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language.
 - When those presenter factors change, use a character reference that matches the new brief.
 - Keep the product recognizable from the listing facts and product images.
 

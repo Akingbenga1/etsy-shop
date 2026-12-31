@@ -19,7 +19,14 @@ import secrets
 from typing import Any
 
 from shared.storage import now, read_json, safe_id, state_root, write_json
-from shared.validation import LATER_STYLE_FACTORS, attention_hook_ids, check_creative_brief, validate_contract
+from shared.validation import (
+    DISTANCE_STYLE_FACTORS,
+    LATER_STYLE_FACTORS,
+    STYLE_RANGE_FIELDS,
+    attention_hook_ids,
+    check_creative_brief,
+    validate_contract,
+)
 
 STYLE_FIELDS = (
     "hook_type",
@@ -42,7 +49,11 @@ def style_from_mapping(value: Any) -> dict | None:
     if not isinstance(value, dict):
         return None
     if all(isinstance(value.get(field), str) and value[field].strip() for field in STYLE_FIELDS):
-        return {field: value[field] for field in STYLE_FIELDS}
+        style = {field: value[field] for field in STYLE_FIELDS}
+        for field in DISTANCE_STYLE_FACTORS:
+            if isinstance(value.get(field), str) and value[field].strip():
+                style[field] = value[field]
+        return style
     return None
 
 
@@ -126,15 +137,7 @@ def merged_range(previous: dict, base: dict) -> dict:
                 options.append(item)
         merged[key] = options
     for field, value in previous["style"].items():
-        range_field = {
-            "gender": "genders",
-            "appearance": "appearances",
-            "clothing": "clothing",
-            "environment": "environments",
-            "tone": "tones",
-            "body_language": "body_languages",
-            "shot_focus": "shot_focuses",
-        }.get(field)
+        range_field = STYLE_RANGE_FIELDS.get(field)
         if range_field:
             merged.setdefault(range_field, [])
             if value not in merged[range_field]:
@@ -144,6 +147,9 @@ def merged_range(previous: dict, base: dict) -> dict:
 
 def next_brief(base: dict, hook_line: str, previous: dict | None) -> dict:
     brief = json.loads(json.dumps(base))
+    brief["contract_version"] = "1.2"
+    if previous:
+        brief["style_range"] = merged_range(previous, brief)
     previous_style = previous["style"] if previous else None
     hook_ids = sorted(attention_hook_ids())
     brief["style"]["hook_type"] = choose_different(
@@ -152,33 +158,28 @@ def next_brief(base: dict, hook_line: str, previous: dict | None) -> dict:
     if previous_style and hook_line == previous_style["hook_line"]:
         raise ValueError("The new opening line must differ from the previous saved opening line.")
     brief["style"]["hook_line"] = hook_line
-    for field in LATER_STYLE_FACTORS:
-        range_field = {
-            "gender": "genders",
-            "appearance": "appearances",
-            "clothing": "clothing",
-            "environment": "environments",
-            "tone": "tones",
-            "body_language": "body_languages",
-        }[field]
+    for field in LATER_STYLE_FACTORS + DISTANCE_STYLE_FACTORS:
+        range_field = STYLE_RANGE_FIELDS[field]
+        if range_field not in brief.get("style_range", {}):
+            raise ValueError(f"style_range.{range_field} is required for the next style.")
         brief["style"][field] = choose_different(
             brief["style_range"][range_field],
-            previous_style[field] if previous_style else None,
+            previous_style.get(field) if previous_style else None,
         )
     shot_options = brief["style_range"]["shot_focuses"]
     brief["style"]["shot_focus"] = choose_different(
         shot_options,
         previous_style["shot_focus"] if previous_style and len(shot_options) > 1 else None,
     )
-    if previous and previous.get("style_range") and not brief.get("style_range"):
-        brief["style_range"] = previous["style_range"]
     check_creative_brief(brief, previous_brief(previous, brief) if previous else None)
     return brief
 
 
 def previous_brief(previous: dict, base: dict) -> dict:
+    style = previous["style"]
+    has_distance = all(field in style for field in DISTANCE_STYLE_FACTORS)
     return {
-        "contract_version": "1.1",
+        "contract_version": "1.2" if has_distance else "1.1",
         "run_id": previous.get("run_id") or "previous",
         "subject_id": previous["subject_id"],
         "period": previous["period"] or "1970-01-01",
@@ -186,7 +187,7 @@ def previous_brief(previous: dict, base: dict) -> dict:
         "product_name": base.get("product_name") or "previous",
         "call_to_action": base.get("call_to_action") or "previous",
         "duration_seconds": base.get("duration_seconds") or 15,
-        "style": previous["style"],
+        "style": style,
         "style_range": merged_range(previous, base),
     }
 

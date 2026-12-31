@@ -9,7 +9,7 @@ This directory holds named workflows. Each workflow combines existing skills in 
 | A workflow name plus that workflow's required inputs | The listed skills run in order, using their own contracts | Each stage artifact is saved on the run, and the workflow's completion check passes |
 | A missing skill, credential, approval, or handoff | The run stops at that stage | A named gap, with earlier artifacts preserved |
 | A repeated run with the same campaign key | Completed stages are reused | No duplicate listing, generation, or publication |
-| A new promotional video for the same subject | The new brief is chosen from the previous saved prompt and style | The new style is not the same as the previous saved style, and the previous video is not opened |
+| A new promotional video for the same subject | The new brief is chosen from a wider saved range and the previous saved prompt and style | The new style changes complexion, wardrobe type, setting type, and delivery, and the previous video is not opened |
 | A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
 | An automated run after that subject already has a video for the current UTC day | The day's video is reused | One automated video for that subject and day |
 
@@ -36,7 +36,7 @@ Add a new permutation by adding a new subdirectory. Do not change an existing sk
 
 ## Creative variation
 
-Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). Each run saves its brief and prompt, then the next video for that subject reads those saved records and chooses a different random style.
+Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). Each run saves its brief and prompt, then the next video for that subject reads those saved records and chooses a different random style from a wider range.
 
 ## Run rules
 

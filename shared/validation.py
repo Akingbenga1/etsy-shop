@@ -206,9 +206,13 @@ def probe(path: Path) -> dict:
 STYLE_RANGE_FIELDS = {
     "gender": "genders",
     "appearance": "appearances",
+    "complexion": "complexions",
     "clothing": "clothing",
+    "wardrobe_type": "wardrobe_types",
     "environment": "environments",
+    "setting_type": "setting_types",
     "tone": "tones",
+    "delivery": "deliveries",
     "body_language": "body_languages",
     "shot_focus": "shot_focuses",
 }
@@ -219,6 +223,23 @@ LATER_STYLE_FACTORS = (
     "environment",
     "tone",
     "body_language",
+)
+DISTANCE_STYLE_FACTORS = (
+    "complexion",
+    "wardrobe_type",
+    "setting_type",
+    "delivery",
+)
+WIDE_RANGE_FIELDS = (
+    "appearances",
+    "complexions",
+    "clothing",
+    "wardrobe_types",
+    "environments",
+    "setting_types",
+    "tones",
+    "deliveries",
+    "body_languages",
 )
 
 
@@ -247,11 +268,28 @@ def check_creative_brief(
     if brief["style"]["hook_type"] not in hook_ids:
         raise ValueError("style.hook_type is not in the attention hook catalog.")
     for field, range_field in STYLE_RANGE_FIELDS.items():
+        if field not in brief["style"] and range_field not in brief["style_range"]:
+            continue
+        if range_field not in brief["style_range"]:
+            raise ValueError(f"style_range.{range_field} is required for style.{field}.")
         options = brief["style_range"][range_field]
         if len(options) != len(set(options)):
             raise ValueError(f"style_range.{range_field} contains duplicate values.")
+        if field not in brief["style"]:
+            raise ValueError(f"style.{field} is required when style_range.{range_field} is present.")
         if brief["style"][field] not in options:
             raise ValueError(f"style.{field} is outside style_range.{range_field}.")
+    if brief.get("contract_version") == "1.2":
+        thin = [
+            field for field in WIDE_RANGE_FIELDS
+            if len(brief["style_range"].get(field) or []) < 3
+        ]
+        if thin:
+            raise ValueError(
+                "A new brief needs a wider style range with at least three options "
+                "for appearance, complexion, clothing, wardrobe type, environment, "
+                "setting type, tone, delivery, and body language."
+            )
     if previous is not None and retry_of is not None:
         raise ValueError("A creative brief check accepts either a previous brief or a retry brief.")
     if retry_of is not None:
@@ -265,6 +303,8 @@ def check_creative_brief(
         return
 
     check_creative_brief(previous)
+    if brief.get("contract_version") != "1.2":
+        raise ValueError("A new video must use the current creative brief contract.")
     if brief["subject_id"] != previous["subject_id"]:
         raise ValueError("Creative briefs must describe the same subject.")
     if brief["period"] < previous["period"]:
@@ -282,6 +322,20 @@ def check_creative_brief(
             "A new video must also change gender, appearance, clothing, "
             "environment, tone, and body language from the previous saved style."
         )
+    previous_distance = [
+        field for field in DISTANCE_STYLE_FACTORS
+        if field in previous["style"]
+    ]
+    if previous_distance:
+        unchanged_distance = [
+            field for field in DISTANCE_STYLE_FACTORS
+            if brief["style"][field] == previous["style"].get(field)
+        ]
+        if unchanged_distance:
+            raise ValueError(
+                "A new video must also change complexion, wardrobe type, "
+                "setting type, and delivery from the previous saved style."
+            )
 
 
 def check_media(manifest: dict, manifest_path: Path, *, prepare: bool = False) -> dict:
