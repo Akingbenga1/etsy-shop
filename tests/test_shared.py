@@ -254,6 +254,141 @@ class SharedTests(unittest.TestCase):
         payload = json.loads(workflow.stdout)
         self.assertIn("path", payload)
 
+    def creative_brief(self, **overrides):
+        brief = {
+            "contract_version": "1.0",
+            "run_id": "run-1",
+            "subject_id": "listing-1",
+            "period": "2030-01-01",
+            "creative_source": "listing",
+            "product_name": "Product",
+            "call_to_action": "Shop now",
+            "duration_seconds": 15,
+            "style": {
+                "hook_type": "sneak_peek",
+                "hook_line": "Wait until you see the clasp.",
+                "presenter": "A woman at a table",
+                "setting": "A bright kitchen",
+                "tone": "warm",
+                "shot_focus": "Show the finished piece",
+            },
+            "style_range": {
+                "presenters": ["A woman at a table", "A man at a desk"],
+                "settings": ["A bright kitchen", "A quiet studio"],
+                "tones": ["warm", "curious"],
+                "shot_focuses": ["Show the finished piece", "Show the making detail"],
+            },
+        }
+        brief.update(overrides)
+        return brief
+
+    def test_creative_brief_requires_later_day_style_change(self):
+        from shared.validation import check_creative_brief
+
+        first = self.creative_brief()
+        check_creative_brief(first)
+
+        later = self.creative_brief(
+            run_id="run-2",
+            period="2030-01-02",
+            style={
+                "hook_type": "thought_provoking_question",
+                "hook_line": "What would you wear this with?",
+                "presenter": "A woman at a table",
+                "setting": "A quiet studio",
+                "tone": "warm",
+                "shot_focus": "Show the finished piece",
+            },
+        )
+        check_creative_brief(later, first)
+
+        hook_only = self.creative_brief(
+            run_id="run-2",
+            period="2030-01-02",
+            style={
+                **first["style"],
+                "hook_type": "emotion_trigger",
+                "hook_line": "This piece still feels like a gift.",
+            },
+        )
+        with self.assertRaises(ValueError):
+            check_creative_brief(hook_only, first)
+
+        same_hook = self.creative_brief(
+            run_id="run-2",
+            period="2030-01-02",
+            style={
+                **first["style"],
+                "setting": "A quiet studio",
+            },
+        )
+        with self.assertRaises(ValueError):
+            check_creative_brief(same_hook, first)
+
+        same_day = self.creative_brief(run_id="run-1b")
+        check_creative_brief(same_day, first)
+        same_day["style"] = {**first["style"], "tone": "curious"}
+        with self.assertRaises(ValueError):
+            check_creative_brief(same_day, first)
+
+        outside_range = self.creative_brief()
+        outside_range["style"] = {**first["style"], "setting": "A beach"}
+        with self.assertRaises(ValueError):
+            check_creative_brief(outside_range)
+
+    def test_creative_brief_cli_checks_previous_day(self):
+        first = self.file("first-brief.json", self.creative_brief())
+        later = self.file("later-brief.json", self.creative_brief(
+            run_id="run-2",
+            period="2030-01-02",
+            style={
+                "hook_type": "problem_solution",
+                "hook_line": "Need a gift that still feels personal?",
+                "presenter": "A man at a desk",
+                "setting": "A bright kitchen",
+                "tone": "curious",
+                "shot_focus": "Show the making detail",
+            },
+        ))
+        valid = subprocess.run(
+            [sys.executable, str(ROOT / "shared" / "validation.py"), "creative-brief", later, "--previous", first],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(valid.returncode, 0, valid.stderr)
+
+        repeated = self.file("repeated-brief.json", self.creative_brief(period="2030-01-02"))
+        failed = subprocess.run(
+            [sys.executable, str(ROOT / "shared" / "validation.py"), "creative-brief", repeated, "--previous", first],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("FAIL:", failed.stderr)
+
+    def test_workflows_require_creative_variation(self):
+        required = [
+            ROOT / "workflows" / "creative-variation.md",
+            ROOT / "workflows" / "research-to-social-listing" / "WORKFLOW.md",
+            ROOT / "workflows" / "listings-to-social" / "WORKFLOW.md",
+            ROOT / "workflows" / "ready-product-to-daily-social" / "WORKFLOW.md",
+        ]
+        catalog = (ROOT / "workflows" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("creative-variation.md", catalog)
+        for path in required:
+            text = path.read_text(encoding="utf-8")
+            if path.name == "WORKFLOW.md":
+                self.assertIn("creative-variation.md", text)
+                self.assertIn("hook", text.lower())
+                self.assertIn("presenter", text.lower())
+            else:
+                self.assertIn("hook_type", text)
+                self.assertIn("shot_focus", text)
+
     def test_skill_links_and_json_files(self):
 
         for path in ROOT.rglob("*"):

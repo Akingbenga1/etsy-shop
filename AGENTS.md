@@ -84,6 +84,8 @@ python3 etsy-shop/scripts/create_listing.py profiles       # shipping and proces
 python3 etsy-research/scripts/fetch_taxonomy.py            # save complete category taxonomy
 python3 shared/validation.py publishable-media <file>      # validate media handoff
 python3 shared/validation.py shop-listing <file>           # validate listing handoff
+python3 shared/validation.py creative-brief <file>         # validate a promotional creative brief
+python3 shared/validation.py creative-brief <file> --previous <previous-file>  # confirm a later day's style change
 python3 incident-mail/scripts/report_incident.py connection # check SMTP report setup
 python3 -m unittest discover -s tests -v                   # offline tests
 ```

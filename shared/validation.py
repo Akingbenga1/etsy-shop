@@ -203,6 +203,58 @@ def probe(path: Path) -> dict:
     return {"width": width, "height": height, "duration_seconds": duration, "sha256": file_hash(path)}
 
 
+STYLE_RANGE_FIELDS = {
+    "presenter": "presenters",
+    "setting": "settings",
+    "tone": "tones",
+    "shot_focus": "shot_focuses",
+}
+OTHER_STYLE_FACTORS = ("presenter", "setting", "tone", "shot_focus")
+
+
+def attention_hook_ids() -> set[str]:
+    catalog = read_json(REPO / "contracts" / "attention-hooks.json")
+    hooks = catalog.get("hooks")
+    if not isinstance(hooks, list) or not hooks:
+        raise ValueError("Attention hook catalog is missing hooks.")
+    ids = []
+    for hook in hooks:
+        if not isinstance(hook, dict) or not isinstance(hook.get("id"), str) or not hook["id"].strip():
+            raise ValueError("Attention hook catalog contains an invalid hook.")
+        ids.append(hook["id"])
+    if len(ids) != len(set(ids)):
+        raise ValueError("Attention hook catalog contains duplicate hook IDs.")
+    return set(ids)
+
+
+def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
+    validate_contract("creative-brief", brief)
+    hook_ids = attention_hook_ids()
+    if brief["style"]["hook_type"] not in hook_ids:
+        raise ValueError("style.hook_type is not in the attention hook catalog.")
+    for field, range_field in STYLE_RANGE_FIELDS.items():
+        if brief["style"][field] not in brief["style_range"][range_field]:
+            raise ValueError(f"style.{field} is outside style_range.{range_field}.")
+    if previous is None:
+        return
+
+    check_creative_brief(previous)
+    if brief["subject_id"] != previous["subject_id"]:
+        raise ValueError("Creative briefs must describe the same subject.")
+    if brief["period"] == previous["period"]:
+        if brief["style"] != previous["style"]:
+            raise ValueError("The same period must reuse that day's creative style.")
+        return
+    if brief["period"] < previous["period"]:
+        raise ValueError("Creative brief period is earlier than the previous brief.")
+    if brief["style"]["hook_type"] == previous["style"]["hook_type"]:
+        raise ValueError("A later period must use a different attention hook type.")
+    if brief["style"]["hook_line"] == previous["style"]["hook_line"]:
+        raise ValueError("A later period must use a different opening line.")
+    if all(brief["style"][field] == previous["style"][field] for field in OTHER_STYLE_FACTORS):
+        raise ValueError("A later period must also change presenter, setting, tone, or shot focus.")
+
+
 def check_media(manifest: dict, manifest_path: Path, *, prepare: bool = False) -> dict:
     if prepare:
         # Inspect the actual asset before marking a pending manifest ready.
@@ -261,19 +313,29 @@ def main() -> int:
     parser.add_argument("contract", help="Contract name, for example research-brief or publishable-media.")
     parser.add_argument("file", type=Path)
     parser.add_argument("--prepare-media", action="store_true", help="Inspect media, save a durable copy, and mark the manifest ready.")
+    parser.add_argument("--previous", type=Path, help="Previous creative brief used to verify a later period's style change.")
     args = parser.parse_args()
     try:
         value = read_json(args.file)
         if args.contract == "publishable-media":
+            if args.previous:
+                raise ValueError("--previous applies only to creative-brief.")
             if args.prepare_media:
                 check_media(value, args.file, prepare=True)
             elif value.get("verification", {}).get("status") == "ready":
                 check_media(value, args.file)
             else:
                 validate_contract(args.contract, value)
+        elif args.contract == "creative-brief":
+            if args.prepare_media:
+                raise ValueError("--prepare-media applies only to publishable-media.")
+            previous = read_json(args.previous) if args.previous else None
+            check_creative_brief(value, previous)
         else:
             if args.prepare_media:
                 raise ValueError("--prepare-media applies only to publishable-media.")
+            if args.previous:
+                raise ValueError("--previous applies only to creative-brief.")
             validate_contract(args.contract, value)
         print(json.dumps({"valid": True, "contract": args.contract, "file": str(args.file)}))
         return 0

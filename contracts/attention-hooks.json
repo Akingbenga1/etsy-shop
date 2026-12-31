@@ -1,0 +1,43 @@
+{
+  "contract_version": "1.0",
+  "source": "https://planable.io/blog/social-media-hooks/",
+  "opening_window_seconds": 3,
+  "hooks": [
+    {
+      "id": "sneak_peek",
+      "name": "Sneak peek",
+      "purpose": "Tease a reveal and leave a curiosity gap for the rest of the video to close.",
+      "truth_rule": "Tease only a real product detail, process, or result that the listing or seller facts support."
+    },
+    {
+      "id": "emotion_trigger",
+      "name": "Emotion trigger",
+      "purpose": "Open with a feeling such as joy, inspiration, surprise, or empathy.",
+      "truth_rule": "Use an emotion that fits the real product and audience. Do not invent a personal story."
+    },
+    {
+      "id": "fomo",
+      "name": "FOMO",
+      "purpose": "Invite the viewer to belong by pointing to a real trend, community, or limited availability.",
+      "truth_rule": "Use only popularity, scarcity, or community facts that the listing or seller actually states. Do not invent counts or demand."
+    },
+    {
+      "id": "thought_provoking_question",
+      "name": "Thought-provoking question",
+      "purpose": "Ask a specific question that makes the viewer reflect and keep watching.",
+      "truth_rule": "Ask about a real use, choice, or pain that the product facts support. Prefer a question that needs more than yes or no."
+    },
+    {
+      "id": "surprising_fact",
+      "name": "Surprising fact",
+      "purpose": "Open with an unexpected fact that challenges what the viewer assumes.",
+      "truth_rule": "Use only a fact from the listing or seller. Do not invent statistics."
+    },
+    {
+      "id": "problem_solution",
+      "name": "Problem solution",
+      "purpose": "Name a real pain, then show the product as the fix.",
+      "truth_rule": "Name only a pain and outcome that the listing or seller facts support."
+    }
+  ]
+}

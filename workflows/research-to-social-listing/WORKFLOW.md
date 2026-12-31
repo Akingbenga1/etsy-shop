@@ -9,8 +9,9 @@ This workflow calls existing skills. It does not change them.
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
 | Shop connection, research topic, and the listing facts the user confirms | One new listing for that product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
-| Confirmed listing plus creative choices for the video | One promotional video for that listing | Ready `media.json` for the listing subject |
-| Ready media and a connected publication destination | One recorded publication | Destination confirms publication |
+| Confirmed listing plus a complete creative brief for the current UTC day | One promotional video for that listing and day | Ready `media.json` for the listing subject |
+| A later UTC day that generates another video for the same listing | A new brief whose style differs from the previous day's brief | Hook type and at least one other style factor differ |
+| Ready media and a connected publication destination | One recorded publication for that day | Destination confirms publication |
 | Missing skill, fact, approval, or credential | Stop at the affected stage | Named gap; completed artifacts kept |
 
 ## Required skills
@@ -25,6 +26,8 @@ This workflow calls existing skills. It does not change them.
 
 Use **`shop-orchestration`** for the run record. If `etsy-listing-create` is not present in `.cursor/skills/`, stop and report that gap.
 
+The `creative` stage belongs to this workflow. It writes the day's brief from the listing, research, and [`creative-variation.md`](../creative-variation.md).
+
 ## Inputs
 
 Collect these before the matching stage. Do not invent product facts.
@@ -34,30 +37,45 @@ Collect these before the matching stage. Do not invent product facts.
 - Selected recommendation and confirmed product facts: title basis, materials, colors, personalization, price, quantity, and whether the listing stays a draft or goes live
 - Listing image: an uploaded image, or a complete image brief for generation
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
+- Style range for presenter, setting, tone, and shot focus
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 ## Sequence
 
-1. Start or resume a run with campaign key `research-to-social-listing:<stable-request-key>`.
+1. Start or resume a run with campaign key `research-to-social-listing:<stable-request-key>:<utc-date>`.
 2. Invoke `etsy-store-connect` and confirm the shop. Record stage `shop` only after the connection check succeeds.
-3. Invoke `etsy-market-research` for the topic. Save the report and, when a product can be handed forward, `research-brief.json`. Record stage `research` after the report exists.
-4. Ask the user to select one recommendation and confirm the listing facts. Stop if those facts are incomplete.
-5. Invoke `etsy-listing-create` with the confirmed facts and image. Record stage `listing` only after the listing is read back.
-6. Map the created listing to the media subject: listing ID, title, listing URL, shop URL, and image URLs.
-7. Invoke `ugc-higgsfield-generate` for that subject. Record stage `generation` only after `media.json` is `ready`.
-8. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
-9. Finish the run as `completed` only after stages `shop`, `research`, `listing`, `generation`, and `publication` have succeeded.
+3. Look for a verified listing already created for this request key in an earlier run. If it exists and still reads back, reuse it and mark stage `listing` succeeded. Skip research when that listing already exists.
+4. If no listing exists, invoke `etsy-market-research` for the topic. Save the report and, when a product can be handed forward, `research-brief.json`. Record stage `research` after the report exists.
+5. Ask the user to select one recommendation and confirm the listing facts. Stop if those facts are incomplete.
+6. Invoke `etsy-listing-create` with the confirmed facts and image. Record stage `listing` only after the listing is read back.
+7. Map the created listing to the media subject: listing ID, title, listing URL, shop URL, and image URLs.
+8. Complete the creative stage before any video generation, following [`creative-variation.md`](../creative-variation.md):
+   1. If a saved creative brief for this listing and UTC day already exists, reuse that brief.
+   2. Otherwise write `creative-brief.json` for this listing and day. Use the listing, and the research brief when it exists, as the fact source.
+   3. On the first day, choose a truthful attention hook and fill every style factor.
+   4. On a later day, change the hook type and at least one other style factor from the previous day's brief.
+   5. Record stage `creative` only after the brief validates, including the previous-day check when a prior brief exists.
+9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. Record stage `generation` only after `media.json` is `ready`.
+10. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
+11. Finish the day's run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded. Stage `research` must also have succeeded on the first listing run.
+
+## Creative variation
+
+- Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
+- The attention hook is one style factor. Also vary presenter, setting, tone, or shot focus on a later day.
+- A later day reuses the same listing. It does not create a second listing for the same request key.
+- An unattended later-day run continues only when a saved style range and previous brief already exist. If none exists, stop and report that gap.
 
 ## Approvals
 
 - Ask before the first paid image generation, the listing write, the paid video generation, and the publication, unless a valid automation policy covers that action.
 - A request to run this workflow does not by itself authorize spend or publication.
-- After one requested video is viewable, keep that video. Follow the generation skill's retry rule.
+- After one requested video for that day is viewable, keep that video. Follow the generation skill's retry rule.
 
 ## Resume
 
-Reuse a succeeded stage when its artifacts still exist and remain valid. Do not create a second listing, video, or publication for the same identity.
+Reuse a succeeded stage when its artifacts still exist and remain valid. Do not create a second listing, video, or publication for the same identity and UTC day.
 
 ## Completion
 
-The workflow is complete only when the listing read-back succeeds and the publication skill confirms the social post. A scheduled post remains `waiting`.
+The day's run is complete only when the listing read-back succeeds and the publication skill confirms that day's social post. A scheduled post remains `waiting`.
