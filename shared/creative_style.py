@@ -178,6 +178,7 @@ def next_brief(base: dict, hook_line: str, previous: dict | None) -> dict:
 def previous_brief(previous: dict, base: dict) -> dict:
     style = previous["style"]
     has_distance = all(field in style for field in DISTANCE_STYLE_FACTORS)
+    saved_range = previous.get("style_range") if isinstance(previous.get("style_range"), dict) else None
     return {
         "contract_version": "1.2" if has_distance else "1.1",
         "run_id": previous.get("run_id") or "previous",
@@ -188,7 +189,7 @@ def previous_brief(previous: dict, base: dict) -> dict:
         "call_to_action": base.get("call_to_action") or "previous",
         "duration_seconds": base.get("duration_seconds") or 15,
         "style": style,
-        "style_range": merged_range(previous, base),
+        "style_range": merged_range(previous, base) if has_distance else (saved_range or merged_range(previous, base)),
     }
 
 

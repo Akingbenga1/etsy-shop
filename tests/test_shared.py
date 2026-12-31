@@ -481,6 +481,7 @@ class SharedTests(unittest.TestCase):
 
     def test_creative_style_uses_saved_prompt_and_varies_randomly(self):
         from shared.creative_style import next_brief, previous_style, save_style
+        from shared.validation import check_creative_brief
 
         first = self.creative_brief()
         prompt = self.base / "prompt.txt"
@@ -517,6 +518,25 @@ class SharedTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             next_brief(later_base, first["style"]["hook_line"], previous)
+
+        legacy = self.legacy_brief()
+        legacy_prompt = self.base / "legacy-prompt.txt"
+        legacy_prompt.write_text("Saved prompt for the earlier presenter.", encoding="utf-8")
+        legacy_run, _ = self.call(
+            "run-start", "--workflow", "listings-to-social", "--key", "style-legacy",
+            "--input", self.file("legacy-in.json", {}),
+        )
+        save_style(legacy_run["run_id"], legacy, legacy_prompt.read_text(encoding="utf-8"))
+        legacy_previous = previous_style("listing-1")
+        upgraded = next_brief(
+            self.creative_brief(run_id="run-upgrade", period="2030-01-02"),
+            "What name would you choose next?",
+            legacy_previous,
+        )
+        self.assertEqual(upgraded["contract_version"], "1.2")
+        check_creative_brief(upgraded, legacy)
+        for field in ("complexion", "wardrobe_type", "setting_type", "delivery"):
+            self.assertIn(field, upgraded["style"])
 
     def test_workflows_require_creative_variation(self):
         required = [
