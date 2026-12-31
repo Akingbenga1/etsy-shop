@@ -10,8 +10,8 @@ This workflow calls existing skills. It does not change them.
 |-------|-----------|-------------------|
 | Shop connection, research topic, and the listing facts the user confirms | One new listing for that product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
 | Confirmed listing plus a complete creative brief | One promotional video for that listing | Ready `media.json` for the listing subject |
-| A new video for the same listing | A new brief chosen from the previous saved prompt and style | The new style is not the same as the previous saved style |
-| A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
+| A new video for the same listing | A new brief chosen from the previous saved prompt, style, and storyline | The new style and storyline are not the same as the previous saved record |
+| A retry of the same generation | The confirmed brief, style, and storyline for that generation are reused | The retry keeps the same style and storyline |
 | Ready media and a connected publication destination | One recorded publication for the generated video | Destination confirms publication |
 | Missing skill, fact, approval, or credential | Stop at the affected stage | Named gap; completed artifacts kept |
 
@@ -39,6 +39,7 @@ Collect these before the matching stage. Do not invent product facts.
 - Listing image: an uploaded image, or a complete image brief for generation
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
 - Style range for gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, body language, and shot focus
+- Story range of truthful storylines from the product facts
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 ## Sequence
@@ -54,20 +55,22 @@ Collect these before the matching stage. Do not invent product facts.
    1. If this is a retry of the same generation, reuse that generation's saved brief and style. Confirm it with `python3 shared/validation.py creative-brief <creative-brief.json> --retry-of <saved-creative-brief.json>`.
    2. If the run is automated and this listing already has a video for the current UTC day, reuse that day's brief and video.
    3. If the run is manual and a video already exists, start another video only when the user explicitly requests a new one.
-   4. When step 1 or step 2 reuses a saved brief, record stage `creative` from that brief and skip a new style choice.
-   5. When a new video is being generated, look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
-   6. Write the base `creative-brief.json` from the listing, the research brief when it exists, and the style range.
-   7. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must change complexion, wardrobe type, setting type, and delivery, and it must differ from the previous saved style, including when the new video is on the same UTC day.
-   8. Record stage `creative` only after the brief validates, including the previous-style check when a prior saved style exists.
-9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
+   4. When step 1 or step 2 reuses a saved brief, record stage `creative` from that brief and skip a new style or storyline choice.
+   5. When a new video is being generated, look up this listing's previous saved style and storyline with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
+   6. Write the base `creative-brief.json` from the listing, the research brief when it exists, the style range, and the story range.
+   7. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style and storyline at random with `python3 shared/creative_style.py next`. The new style must change complexion, wardrobe type, setting type, and delivery, and the new storyline must differ from the previous saved storyline, including when the new video is on the same UTC day.
+   8. Write the five story beats for the chosen storyline. Each beat must add a catchy event, a surprise, visible proof, and the call to action, using only listing and research facts.
+   9. Record stage `creative` only after the brief validates, including the previous-style and previous-storyline check when a prior saved record exists.
+9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language. The prompt must follow the confirmed story beats in order. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
 10. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 11. Finish the run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded. Stage `research` must also have succeeded on the first listing run.
 
 ## Creative variation
 
 - Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
-- Read the previous saved prompt and style for this listing. Do not open the previous video.
+- Read the previous saved prompt, style, and storyline for this listing. Do not open the previous video.
 - Choose the next style at random from the wider saved range so complexion, wardrobe type, setting type, and delivery change.
+- Choose the next storyline at random from the wider saved story range, then write richer beats with a catchy event and a surprise.
 - A later video reuses the same listing. It does not create a second listing for the same request key.
 - An unattended run keeps one video per listing and UTC day.
 - An unattended later run continues only when a saved style range already exists. If a previous video exists, its saved brief and prompt must also exist. If none exists, stop and report that gap.

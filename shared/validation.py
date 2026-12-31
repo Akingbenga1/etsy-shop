@@ -241,6 +241,13 @@ WIDE_RANGE_FIELDS = (
     "deliveries",
     "body_languages",
 )
+STORY_BEATS = (
+    "setup",
+    "catchy_event",
+    "surprise",
+    "proof",
+    "close",
+)
 
 
 def attention_hook_ids() -> set[str]:
@@ -256,6 +263,51 @@ def attention_hook_ids() -> set[str]:
     if len(ids) != len(set(ids)):
         raise ValueError("Attention hook catalog contains duplicate hook IDs.")
     return set(ids)
+
+
+def storyline_ids() -> set[str]:
+    catalog = read_json(REPO / "contracts" / "storylines.json")
+    storylines = catalog.get("storylines")
+    if not isinstance(storylines, list) or not storylines:
+        raise ValueError("Storyline catalog is missing storylines.")
+    ids = []
+    for storyline in storylines:
+        if not isinstance(storyline, dict) or not isinstance(storyline.get("id"), str) or not storyline["id"].strip():
+            raise ValueError("Storyline catalog contains an invalid storyline.")
+        ids.append(storyline["id"])
+    if len(ids) != len(set(ids)):
+        raise ValueError("Storyline catalog contains duplicate storyline IDs.")
+    return set(ids)
+
+
+def check_story(brief: dict) -> None:
+    if brief.get("contract_version") != "1.3":
+        return
+    story = brief.get("story")
+    story_range = brief.get("story_range")
+    if not isinstance(story, dict) or not isinstance(story_range, dict):
+        raise ValueError("A current brief needs a story and a story range.")
+    catalog_ids = storyline_ids()
+    options = story_range.get("storyline_types")
+    if not isinstance(options, list) or len(options) < 6:
+        raise ValueError("A new brief needs a wider story range with at least six truthful storylines.")
+    if len(options) != len(set(options)):
+        raise ValueError("story_range.storyline_types contains duplicate values.")
+    unknown = [item for item in options if item not in catalog_ids]
+    if unknown:
+        raise ValueError("story_range.storyline_types contains a storyline outside the catalog.")
+    if story.get("storyline_type") not in catalog_ids:
+        raise ValueError("story.storyline_type is not in the storyline catalog.")
+    if story.get("storyline_type") not in options:
+        raise ValueError("story.storyline_type is outside story_range.storyline_types.")
+    beats = []
+    for field in STORY_BEATS:
+        value = story.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"story.{field} is required.")
+        beats.append(value.strip())
+    if len(beats) != len(set(beats)):
+        raise ValueError("Each story beat must add a new event.")
 
 
 def check_creative_brief(
@@ -285,7 +337,7 @@ def check_creative_brief(
             raise ValueError(f"style.{field} is required when style_range.{range_field} is present.")
         if brief["style"][field] not in options:
             raise ValueError(f"style.{field} is outside style_range.{range_field}.")
-    if brief.get("contract_version") == "1.2":
+    if brief.get("contract_version") in ("1.2", "1.3"):
         thin = [
             field for field in WIDE_RANGE_FIELDS
             if len(brief["style_range"].get(field) or []) < 3
@@ -296,6 +348,7 @@ def check_creative_brief(
                 "for appearance, complexion, clothing, wardrobe type, environment, "
                 "setting type, tone, delivery, and body language."
             )
+    check_story(brief)
     if previous is not None and retry_of is not None:
         raise ValueError("A creative brief check accepts either a previous brief or a retry brief.")
     if retry_of is not None:
@@ -304,12 +357,14 @@ def check_creative_brief(
             raise ValueError("A retry must describe the same subject.")
         if brief["style"] != retry_of["style"]:
             raise ValueError("A retry must reuse the same creative style.")
+        if brief.get("story") != retry_of.get("story"):
+            raise ValueError("A retry must reuse the same storyline.")
         return
     if previous is None:
         return
 
     check_creative_brief(previous)
-    if brief.get("contract_version") != "1.2":
+    if brief.get("contract_version") != "1.3":
         raise ValueError("A new video must use the current creative brief contract.")
     if brief["subject_id"] != previous["subject_id"]:
         raise ValueError("Creative briefs must describe the same subject.")
@@ -342,6 +397,16 @@ def check_creative_brief(
                 "A new video must also change complexion, wardrobe type, "
                 "setting type, and delivery from the previous saved style."
             )
+    previous_story = previous.get("story") if isinstance(previous.get("story"), dict) else None
+    if previous_story and previous_story.get("storyline_type"):
+        if brief["story"]["storyline_type"] == previous_story["storyline_type"]:
+            raise ValueError("A new video must use a different storyline from the previous saved story.")
+        repeated_beats = [
+            field for field in STORY_BEATS
+            if brief["story"][field] == previous_story.get(field)
+        ]
+        if repeated_beats:
+            raise ValueError("A new video must rewrite every story beat from the previous saved story.")
 
 
 def check_media(manifest: dict, manifest_path: Path, *, prepare: bool = False) -> dict:

@@ -1,0 +1,79 @@
+{
+  "contract_version": "1.0",
+  "source": "Product-promotion story research: TikTok hook-body-close, UGC hook-context-proof-CTA, and host demonstration arcs that do not invent customer experience.",
+  "beat_order": ["setup", "catchy_event", "surprise", "proof", "close"],
+  "storylines": [
+    {
+      "id": "demonstration_discovery",
+      "name": "Demonstration discovery",
+      "purpose": "Open on a visible product action, then show how that action works.",
+      "truth_rule": "Show only an action the product facts and images support. Do not invent a personal result."
+    },
+    {
+      "id": "mechanism_loop",
+      "name": "Mechanism loop",
+      "purpose": "Name one visible part, show that part in use, then return to the finished product.",
+      "truth_rule": "Use only parts, materials, and mechanics that the listing or seller facts support."
+    },
+    {
+      "id": "problem_solution",
+      "name": "Problem and solution",
+      "purpose": "Name a real buyer need, then show the product meeting that need.",
+      "truth_rule": "Name only a need and outcome that the listing or seller facts support."
+    },
+    {
+      "id": "buyer_question",
+      "name": "Buyer question",
+      "purpose": "Ask one real use or choice question, then answer it with visible evidence.",
+      "truth_rule": "Ask about a real use, choice, or detail from the product facts."
+    },
+    {
+      "id": "observable_details",
+      "name": "Observable details",
+      "purpose": "Move through two or three real attributes, each with a new visible beat.",
+      "truth_rule": "Use only attributes the listing or seller facts support."
+    },
+    {
+      "id": "before_you_buy",
+      "name": "Before you buy",
+      "purpose": "Name what a buyer should check, then show the product meeting those checks.",
+      "truth_rule": "Use only checks that the product facts can answer. Do not invent hidden defects in other products."
+    },
+    {
+      "id": "guided_comparison",
+      "name": "Guided comparison",
+      "purpose": "Compare the product with a common alternative using visible mechanics or stated facts.",
+      "truth_rule": "Compare only visible mechanics or exact stated facts. Do not name a rival or invent a competitor flaw."
+    },
+    {
+      "id": "use_occasion",
+      "name": "Use occasion",
+      "purpose": "Place the product in a real occasion the facts support, then show the item in that use.",
+      "truth_rule": "Use only an occasion the listing or seller facts support. Do not invent a personal event."
+    },
+    {
+      "id": "staged_reveal",
+      "name": "Staged reveal",
+      "purpose": "Tease a real detail, reveal and inspect the product, then name the order step.",
+      "truth_rule": "Tease only a real product detail, process, or choice the facts support."
+    },
+    {
+      "id": "personalization_choice",
+      "name": "Personalization choice",
+      "purpose": "Walk through a real buyer choice, then show the sample result and the order step.",
+      "truth_rule": "Use this storyline only when the product facts include a real choice, option, or personalization."
+    },
+    {
+      "id": "myth_or_doubt",
+      "name": "Myth or doubt",
+      "purpose": "Name a real buyer doubt, then answer it with visible evidence.",
+      "truth_rule": "Use this storyline only when the facts support both the doubt and the visible answer."
+    },
+    {
+      "id": "gift_occasion",
+      "name": "Gift occasion",
+      "purpose": "Frame the product as a gift the listing supports, then show the detail that makes the gift specific.",
+      "truth_rule": "Use this storyline only when the listing or seller facts support gift use."
+    }
+  ]
+}
