@@ -204,12 +204,22 @@ def probe(path: Path) -> dict:
 
 
 STYLE_RANGE_FIELDS = {
-    "presenter": "presenters",
-    "setting": "settings",
+    "gender": "genders",
+    "appearance": "appearances",
+    "clothing": "clothing",
+    "environment": "environments",
     "tone": "tones",
+    "body_language": "body_languages",
     "shot_focus": "shot_focuses",
 }
-OTHER_STYLE_FACTORS = ("presenter", "setting", "tone", "shot_focus")
+LATER_STYLE_FACTORS = (
+    "gender",
+    "appearance",
+    "clothing",
+    "environment",
+    "tone",
+    "body_language",
+)
 
 
 def attention_hook_ids() -> set[str]:
@@ -233,7 +243,10 @@ def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
     if brief["style"]["hook_type"] not in hook_ids:
         raise ValueError("style.hook_type is not in the attention hook catalog.")
     for field, range_field in STYLE_RANGE_FIELDS.items():
-        if brief["style"][field] not in brief["style_range"][range_field]:
+        options = brief["style_range"][range_field]
+        if len(options) != len(set(options)):
+            raise ValueError(f"style_range.{range_field} contains duplicate values.")
+        if brief["style"][field] not in options:
             raise ValueError(f"style.{field} is outside style_range.{range_field}.")
     if previous is None:
         return
@@ -248,11 +261,18 @@ def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
     if brief["period"] < previous["period"]:
         raise ValueError("Creative brief period is earlier than the previous brief.")
     if brief["style"]["hook_type"] == previous["style"]["hook_type"]:
-        raise ValueError("A later period must use a different attention hook type.")
+        raise ValueError("A new video must use a different attention hook type from the previous saved style.")
     if brief["style"]["hook_line"] == previous["style"]["hook_line"]:
-        raise ValueError("A later period must use a different opening line.")
-    if all(brief["style"][field] == previous["style"][field] for field in OTHER_STYLE_FACTORS):
-        raise ValueError("A later period must also change presenter, setting, tone, or shot focus.")
+        raise ValueError("A new video must use a different opening line from the previous saved style.")
+    unchanged = [
+        field for field in LATER_STYLE_FACTORS
+        if brief["style"][field] == previous["style"][field]
+    ]
+    if unchanged:
+        raise ValueError(
+            "A new video must also change gender, appearance, clothing, "
+            "environment, tone, and body language from the previous saved style."
+        )
 
 
 def check_media(manifest: dict, manifest_path: Path, *, prepare: bool = False) -> dict:

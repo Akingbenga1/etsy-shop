@@ -1,27 +1,33 @@
 # Creative variation
 
-Every workflow that generates a promotional video uses this rule. Skills stay unchanged. The workflow writes the day's brief, then the generation skill makes the video from that brief.
+Every workflow that generates a promotional video uses this rule. Skills stay unchanged. The workflow writes the brief, saves the generation prompt, and the next run reads those saved records before choosing a new style.
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
-| Subject, product facts, and a first creative source | One complete brief for that subject and UTC day | Saved `creative-brief.json` with hook type, opening line, presenter, setting, tone, and shot focus |
-| A later UTC day for the same subject | A new brief whose style differs from the previous day's brief | Hook type and opening line change, and at least one of presenter, setting, tone, or shot focus also changes |
-| The same UTC day and subject | The saved brief for that day is reused | No second brief and no second video for that day |
-| A hook or style change that would invent product facts | Stop before video spend | Named gap; earlier artifacts kept |
+| Subject, product facts, and a first creative source | One complete brief and one saved generation record | Saved brief, prompt, and style for that subject |
+| A later generated video for the same subject | The new style is chosen from the previous saved prompt and brief | The new style is not the same as the previous saved style |
+| Saved records from earlier workflow or skill runs | Those records are the only source of the previous style | The previous video file is not opened or watched |
+| The same UTC day and subject after a video already exists | The saved brief and prompt for that day are reused | No second video for that day |
+| A style change that would invent product facts, or a range with no unused value | Stop before video spend | Named gap; earlier artifacts kept |
 
 ## Style factors
 
 Vary these factors together. The attention hook is one factor, and it is not the only factor.
 
 - `hook_type` and `hook_line`: the opening attention hook
-- `presenter`: who appears
-- `setting`: the environment
+- `gender`: the presenter's gender
+- `appearance`: the presenter's visible race and look
+- `clothing`: what the presenter wears
+- `environment`: the place around the presenter
 - `tone`: the delivery
+- `body_language`: how the presenter moves and holds the product
 - `shot_focus`: what the video must show
 
 Keep product name, product facts, and the call to action stable unless the seller changes them.
+
+Each varied factor needs at least two truthful options in the saved style range. Write appearance as a visible look. Do not attach product claims, stereotypes, or invented personal stories to a presenter's gender, race, or clothing.
 
 ## Attention hooks
 
@@ -32,37 +38,50 @@ Use the catalog in [`contracts/attention-hooks.json`](../contracts/attention-hoo
 - Skip a hook type when it cannot be written truthfully from those facts.
 - Do not invent statistics, popularity counts, scarcity, or personal stories.
 
-## First day
+## Save every generation
 
-1. Collect or confirm the style range: allowed presenters, settings, tones, and shot focuses.
-2. Choose one truthful hook type and write the opening line.
-3. Fill every style factor.
-4. Save `creative-brief.json` from [`creative-brief.template.json`](creative-brief.template.json).
-5. Validate it:
+After every workflow or skill run that prepares a promotional video, save the brief and the exact generation prompt:
 
 ```bash
-python3 shared/validation.py creative-brief <creative-brief.json>
+python3 shared/creative_style.py save --run <run-id> --brief <creative-brief.json> --prompt <prompt-file>
 ```
 
-## Later day
+That saved record is the style history for later runs.
 
-1. Load the previous day's brief for the same subject.
-2. Keep the saved style range unless the seller changes it.
-3. Choose a different truthful hook type and a new opening line.
-4. Change at least one of presenter, setting, tone, or shot focus, using values from the saved range when the range already contains another truthful option.
-5. A slight change is enough. The product must stay recognizable.
-6. Save the new day's `creative-brief.json`.
-7. Validate the change before any video spend:
+## Choose the next style
+
+1. Look up the previous saved style for the same subject:
+
+```bash
+python3 shared/creative_style.py previous --subject <subject-id>
+```
+
+2. Read only the saved brief and prompt. Do not open, watch, or re-describe the previous video to recover its style.
+3. If no saved style exists, choose the first style from the confirmed range and write a truthful opening line.
+4. If a saved style exists, write a new truthful opening line, then choose the next style at random from values that differ from that saved style:
+
+```bash
+python3 shared/creative_style.py next --subject <subject-id> --base <creative-brief.json> --hook-line <new-opening-line> --out <creative-brief.json>
+```
+
+5. The random choice changes the hook type, gender, appearance, clothing, environment, tone, and body language. Shot focus also changes when the range has another truthful option.
+6. Confirm the new brief against the previous saved brief before any video spend:
 
 ```bash
 python3 shared/validation.py creative-brief <creative-brief.json> --previous <previous-creative-brief.json>
 ```
 
-8. If the check fails, rewrite the brief. Do not generate from a repeated style.
+7. Generate from the confirmed brief, then save the new prompt and style.
+
+## Generation handoff
+
+- Pass the confirmed brief into generation. The prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language.
+- When those presenter factors change, use a character reference that matches the new brief.
+- Keep the product recognizable from the listing facts and product images.
 
 ## Manual and automated runs
 
-- A manual run may show the proposed variation and wait for the seller to confirm or edit it.
-- An automated run applies the next unused truthful hook type and the next unused style-range values. It does not wait for a new interview when a saved range already exists.
-- If no truthful variation remains, stop and report that gap.
+- A manual run may show the randomly chosen variation and wait for the seller to confirm or edit it.
+- An automated run uses the saved previous style and the random next-style choice. It does not wait for a new interview when a saved range already exists.
+- If no truthful unused value remains, stop and report that gap.
 - After that day's first viewable video exists, keep that video. Follow the generation skill's retry rule.

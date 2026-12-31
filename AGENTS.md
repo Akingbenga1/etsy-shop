@@ -86,6 +86,9 @@ python3 shared/validation.py publishable-media <file>      # validate media hand
 python3 shared/validation.py shop-listing <file>           # validate listing handoff
 python3 shared/validation.py creative-brief <file>         # validate a promotional creative brief
 python3 shared/validation.py creative-brief <file> --previous <previous-file>  # confirm a later day's style change
+python3 shared/creative_style.py previous --subject <subject-id>  # read the previous saved prompt and style
+python3 shared/creative_style.py next --subject <subject-id> --base <brief.json> --hook-line <line> --out <brief.json>
+python3 shared/creative_style.py save --run <run-id> --brief <brief.json> --prompt <prompt-file>
 python3 incident-mail/scripts/report_incident.py connection # check SMTP report setup
 python3 -m unittest discover -s tests -v                   # offline tests
 ```
