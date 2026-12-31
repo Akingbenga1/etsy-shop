@@ -34,9 +34,13 @@
         "hook_line": {"type": "string", "minLength": 1},
         "gender": {"type": "string", "minLength": 1},
         "appearance": {"type": "string", "minLength": 1},
+        "complexion": {"type": "string", "minLength": 1},
         "clothing": {"type": "string", "minLength": 1},
+        "wardrobe_type": {"type": "string", "minLength": 1},
         "environment": {"type": "string", "minLength": 1},
+        "setting_type": {"type": "string", "minLength": 1},
         "tone": {"type": "string", "minLength": 1},
+        "delivery": {"type": "string", "minLength": 1},
         "body_language": {"type": "string", "minLength": 1},
         "shot_focus": {"type": "string", "minLength": 1}
       },

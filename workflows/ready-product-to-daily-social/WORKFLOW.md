@@ -40,7 +40,7 @@ Collect these before the matching stage. Do not invent product facts.
 - Shipping and processing profile when the listing should go live
 - Creative source: listing ideas, or a seller style interview
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
-- Style range for gender, appearance, clothing, environment, tone, body language, and shot focus
+- Style range for gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, body language, and shot focus
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 Use the seller's photos for the listing. Generate a listing image only when the seller asks for one.
@@ -59,11 +59,11 @@ Use the seller's photos for the listing. Generate a listing image only when the 
    4. When step 1 or step 2 reuses a saved brief, record stage `creative` from that brief and skip a new style choice.
    5. If no style range exists yet, ask the seller: take video ideas from this listing, or tell the style for this promotion.
    6. If the seller chooses the listing, read the listing title, description, photos, and other listing facts. Offer a short set of video ideas taken only from that listing. Wait for the seller to confirm or edit one idea.
-   7. If the seller chooses to give the style, interview the seller for the video look, who appears, gender, appearance, clothing, environment, opening line, tone, body language, what the video must show, the call to action, and the duration.
+   7. If the seller chooses to give the style, interview the seller for the video look, who appears, gender, appearance, complexion, clothing, wardrobe type, environment, setting type, opening line, tone, delivery, body language, what the video must show, the call to action, and the duration.
    8. When a new video is being generated, look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
-   9. Write a truthful opening line for the attention hook. If no previous saved style exists, fill every style factor from the confirmed source. If a previous saved style exists, keep the saved style range unless the seller asks to change it, then choose the next style at random with `python3 shared/creative_style.py next`. The new style must differ from the previous saved style, including when the new video is on the same UTC day.
+   9. Write a truthful opening line for the attention hook. If no previous saved style exists, fill every style factor from the confirmed source. If a previous saved style exists, keep the saved style range unless the seller asks to change it, then choose the next style at random with `python3 shared/creative_style.py next`. The new style must change complexion, wardrobe type, setting type, and delivery, and it must differ from the previous saved style, including when the new video is on the same UTC day.
    10. Save `creative-brief.json` with the product key, creative source, period, style range, and confirmed style fields. Record stage `creative` only after that brief validates, including the previous-style check when a prior saved style exists.
-7. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
+7. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, complexion, clothing, wardrobe type, environment, setting type, tone, delivery, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
 8. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 9. Finish the run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded.
 
@@ -79,7 +79,7 @@ Use the seller's photos for the listing. Generate a listing image only when the 
 
 - Follow [`creative-variation.md`](../creative-variation.md) whenever this workflow generates a video.
 - Read the previous saved prompt and style. Do not open the previous video.
-- Choose the next style at random so it is not the same as that previous saved style.
+- Choose the next style at random from the wider saved range so complexion, wardrobe type, setting type, and delivery change.
 - Manual and automated runs use the same variation rule.
 - A manual run may generate another new video only when the user explicitly requests that new video.
 - Reuse the same listing.

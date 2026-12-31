@@ -256,7 +256,7 @@ class SharedTests(unittest.TestCase):
 
     def creative_brief(self, **overrides):
         brief = {
-            "contract_version": "1.1",
+            "contract_version": "1.2",
             "run_id": "run-1",
             "subject_id": "listing-1",
             "period": "2030-01-01",
@@ -269,9 +269,13 @@ class SharedTests(unittest.TestCase):
                 "hook_line": "Wait until you see the clasp.",
                 "gender": "woman",
                 "appearance": "East Asian presenter with dark hair",
+                "complexion": "light",
                 "clothing": "navy striped shirt",
+                "wardrobe_type": "casual shirt",
                 "environment": "A bright kitchen",
+                "setting_type": "indoor home",
                 "tone": "warm",
+                "delivery": "soft conversational",
                 "body_language": "holds the piece at chest height",
                 "shot_focus": "Show the finished piece",
             },
@@ -280,19 +284,57 @@ class SharedTests(unittest.TestCase):
                 "appearances": [
                     "East Asian presenter with dark hair",
                     "Black presenter with short hair",
+                    "South Asian presenter with wavy hair",
                 ],
-                "clothing": ["navy striped shirt", "plain cream sweater"],
-                "environments": ["A bright kitchen", "A quiet studio"],
-                "tones": ["warm", "curious"],
+                "complexions": ["light", "medium", "deep"],
+                "clothing": ["navy striped shirt", "plain cream sweater", "black work jacket"],
+                "wardrobe_types": ["casual shirt", "knitwear", "outerwear"],
+                "environments": ["A bright kitchen", "A quiet studio", "A city sidewalk"],
+                "setting_types": ["indoor home", "studio", "outdoor street"],
+                "tones": ["warm", "curious", "direct"],
+                "deliveries": ["soft conversational", "questioning", "confident"],
                 "body_languages": [
                     "holds the piece at chest height",
                     "turns the piece toward the lens",
+                    "sets the piece on the table",
                 ],
                 "shot_focuses": ["Show the finished piece", "Show the making detail"],
             },
         }
         brief.update(overrides)
         return brief
+
+    def legacy_brief(self, **overrides):
+        brief = self.creative_brief()
+        brief["contract_version"] = "1.1"
+        for field in ("complexion", "wardrobe_type", "setting_type", "delivery"):
+            brief["style"].pop(field)
+        for field in ("complexions", "wardrobe_types", "setting_types", "deliveries"):
+            brief["style_range"].pop(field)
+        brief["style_range"]["appearances"] = brief["style_range"]["appearances"][:2]
+        brief["style_range"]["clothing"] = brief["style_range"]["clothing"][:2]
+        brief["style_range"]["environments"] = brief["style_range"]["environments"][:2]
+        brief["style_range"]["tones"] = brief["style_range"]["tones"][:2]
+        brief["style_range"]["body_languages"] = brief["style_range"]["body_languages"][:2]
+        brief.update(overrides)
+        return brief
+
+    def varied_style(self):
+        return {
+            "hook_type": "thought_provoking_question",
+            "hook_line": "What would you wear this with?",
+            "gender": "man",
+            "appearance": "Black presenter with short hair",
+            "complexion": "deep",
+            "clothing": "plain cream sweater",
+            "wardrobe_type": "knitwear",
+            "environment": "A quiet studio",
+            "setting_type": "studio",
+            "tone": "curious",
+            "delivery": "questioning",
+            "body_language": "turns the piece toward the lens",
+            "shot_focus": "Show the finished piece",
+        }
 
     def test_creative_brief_requires_new_video_style_change(self):
         from shared.validation import check_creative_brief
@@ -303,19 +345,24 @@ class SharedTests(unittest.TestCase):
         later = self.creative_brief(
             run_id="run-2",
             period="2030-01-02",
-            style={
-                "hook_type": "thought_provoking_question",
-                "hook_line": "What would you wear this with?",
-                "gender": "man",
-                "appearance": "Black presenter with short hair",
-                "clothing": "plain cream sweater",
-                "environment": "A quiet studio",
-                "tone": "curious",
-                "body_language": "turns the piece toward the lens",
-                "shot_focus": "Show the finished piece",
-            },
+            style=self.varied_style(),
         )
         check_creative_brief(later, first)
+
+        nearby = self.creative_brief(
+            run_id="run-2b",
+            period="2030-01-02",
+            style={
+                **self.varied_style(),
+                "complexion": first["style"]["complexion"],
+            },
+        )
+        with self.assertRaises(ValueError):
+            check_creative_brief(nearby, first)
+
+        legacy = self.legacy_brief()
+        check_creative_brief(legacy)
+        check_creative_brief(later, legacy)
 
         hook_only = self.creative_brief(
             run_id="run-2",
@@ -356,17 +403,7 @@ class SharedTests(unittest.TestCase):
 
         same_day = self.creative_brief(
             run_id="run-1b",
-            style={
-                "hook_type": "thought_provoking_question",
-                "hook_line": "What would you wear this with?",
-                "gender": "man",
-                "appearance": "Black presenter with short hair",
-                "clothing": "plain cream sweater",
-                "environment": "A quiet studio",
-                "tone": "curious",
-                "body_language": "turns the piece toward the lens",
-                "shot_focus": "Show the finished piece",
-            },
+            style=self.varied_style(),
         )
         check_creative_brief(same_day, first)
         repeated_same_day = self.creative_brief(run_id="run-1c")
@@ -392,20 +429,23 @@ class SharedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_creative_brief(thin_range)
 
+        narrow_distance = self.creative_brief()
+        narrow_distance["style_range"] = {
+            **first["style_range"],
+            "complexions": ["light", "medium"],
+        }
+        with self.assertRaises(ValueError):
+            check_creative_brief(narrow_distance)
+
     def test_creative_brief_cli_checks_previous_video(self):
         first = self.file("first-brief.json", self.creative_brief())
         later = self.file("later-brief.json", self.creative_brief(
             run_id="run-2",
             period="2030-01-02",
             style={
+                **self.varied_style(),
                 "hook_type": "problem_solution",
                 "hook_line": "Need a gift that still feels personal?",
-                "gender": "man",
-                "appearance": "Black presenter with short hair",
-                "clothing": "plain cream sweater",
-                "environment": "A quiet studio",
-                "tone": "curious",
-                "body_language": "turns the piece toward the lens",
                 "shot_focus": "Show the making detail",
             },
         ))
@@ -460,13 +500,19 @@ class SharedTests(unittest.TestCase):
         later = next_brief(later_base, "What name would you choose?", previous)
         self.assertNotEqual(later["style"]["hook_type"], first["style"]["hook_type"])
         self.assertNotEqual(later["style"]["hook_line"], first["style"]["hook_line"])
-        for field in ("gender", "appearance", "clothing", "environment", "tone", "body_language"):
+        for field in (
+            "gender", "appearance", "complexion", "clothing", "wardrobe_type",
+            "environment", "setting_type", "tone", "delivery", "body_language",
+        ):
             self.assertNotEqual(later["style"][field], first["style"][field])
 
         same_day_base = self.creative_brief(run_id="run-3", period="2030-01-01")
         same_day = next_brief(same_day_base, "Which finish should I show next?", previous)
         self.assertNotEqual(same_day["style"]["hook_type"], first["style"]["hook_type"])
-        for field in ("gender", "appearance", "clothing", "environment", "tone", "body_language"):
+        for field in (
+            "gender", "appearance", "complexion", "clothing", "wardrobe_type",
+            "environment", "setting_type", "tone", "delivery", "body_language",
+        ):
             self.assertNotEqual(same_day["style"][field], first["style"][field])
 
         with self.assertRaises(ValueError):
@@ -488,6 +534,10 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("hook", text.lower())
                 self.assertIn("gender", text.lower())
                 self.assertIn("clothing", text.lower())
+                self.assertIn("complexion", text.lower())
+                self.assertIn("wardrobe", text.lower())
+                self.assertIn("setting", text.lower())
+                self.assertIn("delivery", text.lower())
                 self.assertIn("body language", text.lower())
                 self.assertIn("saved", text.lower())
                 self.assertIn("random", text.lower())
@@ -497,6 +547,10 @@ class SharedTests(unittest.TestCase):
             else:
                 self.assertIn("hook_type", text)
                 self.assertIn("appearance", text)
+                self.assertIn("complexion", text)
+                self.assertIn("wardrobe_type", text)
+                self.assertIn("setting_type", text)
+                self.assertIn("delivery", text)
                 self.assertIn("environment", text)
                 self.assertIn("body_language", text)
                 self.assertIn("saved prompt", text.lower())
