@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent))
 
 from shared import credentials
-from shared.http import RequestError, request_json
+from shared.http_client import RequestError, request_json
 from shared.storage import parse_dotenv, read_json, update_dotenv, write_json
 
 ENV_LOCAL = ROOT / ".env.local"

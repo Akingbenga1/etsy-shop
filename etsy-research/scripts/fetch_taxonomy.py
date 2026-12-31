@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parent))
 
-from shared.http import request_json
+from shared.http_client import request_json
 from shared.storage import now, parse_dotenv, state_root, write_json
 
 ENV_LOCAL = ROOT / ".env.local"

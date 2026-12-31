@@ -2,6 +2,18 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+# Script launch puts this directory first on sys.path. Keep repository imports
+# available without letting a shared module shadow the standard library.
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if sys.path[:1] and Path(sys.path[0] or ".").resolve() == _SCRIPT_DIR:
+    sys.path.pop(0)
+_REPO = str(_SCRIPT_DIR.parent)
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
+
 import argparse
 import contextlib
 import hashlib
@@ -10,14 +22,10 @@ import math
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import urllib.parse
 import urllib.request
-from pathlib import Path
 from typing import Any, Iterator
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from shared.storage import REPO, now, parse_time, read_json, state_root, write_json
 
