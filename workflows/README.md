@@ -9,7 +9,7 @@ This directory holds named workflows. Each workflow combines existing skills in 
 | A workflow name plus that workflow's required inputs | The listed skills run in order, using their own contracts | Each stage artifact is saved on the run, and the workflow's completion check passes |
 | A missing skill, credential, approval, or handoff | The run stops at that stage | A named gap, with earlier artifacts preserved |
 | A repeated run with the same campaign key | Completed stages are reused | No duplicate listing, generation, or publication |
-| A later UTC day that generates another promotional video for the same subject | The new brief changes style from the previous day | Hook type, gender, appearance, clothing, environment, tone, and body language differ, confirmed by the creative-brief check |
+| A later generated promotional video for the same subject | The new brief is chosen from the previous saved prompt and style | The new style is not the same as the previous saved style, and the previous video is not opened |
 
 ## Layout
 
@@ -34,14 +34,14 @@ Add a new permutation by adding a new subdirectory. Do not change an existing sk
 
 ## Creative variation
 
-Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). A later day's video for the same subject changes the attention hook, gender, appearance, clothing, environment, tone, and body language, whether the run is manual or automated.
+Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). Each run saves its brief and prompt, then the next video for that subject reads those saved records and chooses a different random style.
 
 ## Run rules
 
 1. Read the chosen `WORKFLOW.md` and invoke only the skills it names.
 2. Use **`shop-orchestration`** for the run ID, approvals, and duplicate prevention.
 3. Pass validated handoffs between stages. Do not copy incidental tool output.
-4. Complete the creative brief and, on a later day, the variation check before any video spend.
+4. Save each generation's brief and prompt. Before a later video, read that saved style and choose a different random style before any video spend.
 5. Interactive runs still need explicit approval for paid generation, listing writes, and publication.
 6. An unattended run needs a user-approved time-limited policy and a schedule the user requested.
 7. Finish only when the workflow's completion check passes.

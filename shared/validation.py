@@ -261,17 +261,17 @@ def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
     if brief["period"] < previous["period"]:
         raise ValueError("Creative brief period is earlier than the previous brief.")
     if brief["style"]["hook_type"] == previous["style"]["hook_type"]:
-        raise ValueError("A later period must use a different attention hook type.")
+        raise ValueError("A new video must use a different attention hook type from the previous saved style.")
     if brief["style"]["hook_line"] == previous["style"]["hook_line"]:
-        raise ValueError("A later period must use a different opening line.")
+        raise ValueError("A new video must use a different opening line from the previous saved style.")
     unchanged = [
         field for field in LATER_STYLE_FACTORS
         if brief["style"][field] == previous["style"][field]
     ]
     if unchanged:
         raise ValueError(
-            "A later period must also change gender, appearance, clothing, "
-            "environment, tone, and body language."
+            "A new video must also change gender, appearance, clothing, "
+            "environment, tone, and body language from the previous saved style."
         )
 
 

@@ -410,6 +410,33 @@ class SharedTests(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertIn("FAIL:", failed.stderr)
 
+    def test_creative_style_uses_saved_prompt_and_varies_randomly(self):
+        from shared.creative_style import next_brief, previous_style, save_style
+
+        first = self.creative_brief()
+        prompt = self.base / "prompt.txt"
+        prompt.write_text("Saved prompt for the first presenter and kitchen.", encoding="utf-8")
+        run, _ = self.call("run-start", "--workflow", "listings-to-social", "--key", "style-1", "--input", self.file("in.json", {}))
+        save_style(run["run_id"], first, prompt.read_text(encoding="utf-8"))
+
+        video = self.base / "previous.mp4"
+        video.write_bytes(b"not-a-real-video")
+        previous = previous_style("listing-1")
+        self.assertIsNotNone(previous)
+        self.assertEqual(previous["prompt"], "Saved prompt for the first presenter and kitchen.")
+        self.assertEqual(previous["style"]["gender"], "woman")
+        self.assertNotIn("previous.mp4", previous["path"])
+
+        later_base = self.creative_brief(run_id="run-2", period="2030-01-02")
+        later = next_brief(later_base, "What name would you choose?", previous)
+        self.assertNotEqual(later["style"]["hook_type"], first["style"]["hook_type"])
+        self.assertNotEqual(later["style"]["hook_line"], first["style"]["hook_line"])
+        for field in ("gender", "appearance", "clothing", "environment", "tone", "body_language"):
+            self.assertNotEqual(later["style"][field], first["style"][field])
+
+        with self.assertRaises(ValueError):
+            next_brief(later_base, first["style"]["hook_line"], previous)
+
     def test_workflows_require_creative_variation(self):
         required = [
             ROOT / "workflows" / "creative-variation.md",
@@ -427,11 +454,15 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("gender", text.lower())
                 self.assertIn("clothing", text.lower())
                 self.assertIn("body language", text.lower())
+                self.assertIn("saved", text.lower())
+                self.assertIn("random", text.lower())
             else:
                 self.assertIn("hook_type", text)
                 self.assertIn("appearance", text)
                 self.assertIn("environment", text)
                 self.assertIn("body_language", text)
+                self.assertIn("saved prompt", text.lower())
+                self.assertIn("random", text.lower())
 
     def test_skill_links_and_json_files(self):
 

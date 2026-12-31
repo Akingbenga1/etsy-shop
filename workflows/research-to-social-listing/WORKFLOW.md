@@ -10,7 +10,7 @@ This workflow calls existing skills. It does not change them.
 |-------|-----------|-------------------|
 | Shop connection, research topic, and the listing facts the user confirms | One new listing for that product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
 | Confirmed listing plus a complete creative brief for the current UTC day | One promotional video for that listing and day | Ready `media.json` for the listing subject |
-| A later UTC day that generates another video for the same listing | A new brief whose style differs from the previous day's brief | Hook type, gender, appearance, clothing, environment, tone, and body language differ |
+| A later generated video for the same listing | A new brief chosen from the previous saved prompt and style | The new style is not the same as the previous saved style |
 | Ready media and a connected publication destination | One recorded publication for that day | Destination confirms publication |
 | Missing skill, fact, approval, or credential | Stop at the affected stage | Named gap; completed artifacts kept |
 
@@ -51,20 +51,21 @@ Collect these before the matching stage. Do not invent product facts.
 7. Map the created listing to the media subject: listing ID, title, listing URL, shop URL, and image URLs.
 8. Complete the creative stage before any video generation, following [`creative-variation.md`](../creative-variation.md):
    1. If a saved creative brief for this listing and UTC day already exists, reuse that brief.
-   2. Otherwise write `creative-brief.json` for this listing and day. Use the listing, and the research brief when it exists, as the fact source.
-   3. On the first day, choose a truthful attention hook and fill every style factor.
-   4. On a later day, change the hook type, gender, appearance, clothing, environment, tone, and body language from the previous day's brief.
-   5. Record stage `creative` only after the brief validates, including the previous-day check when a prior brief exists.
-9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Record stage `generation` only after `media.json` is `ready`.
+   2. Otherwise look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
+   3. Write the base `creative-brief.json` from the listing, the research brief when it exists, and the style range.
+   4. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must differ from the previous saved style.
+   5. Record stage `creative` only after the brief validates, including the previous-style check when a prior saved style exists.
+9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation` only after `media.json` is `ready` and the style record is saved.
 10. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 11. Finish the day's run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded. Stage `research` must also have succeeded on the first listing run.
 
 ## Creative variation
 
 - Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
-- The attention hook is one style factor. Also vary gender, appearance, clothing, environment, tone, and body language on a later day.
+- Read the previous saved prompt and style for this listing. Do not open the previous video.
+- Choose the next style at random so it is not the same as that previous saved style.
 - A later day reuses the same listing. It does not create a second listing for the same request key.
-- An unattended later-day run continues only when a saved style range and previous brief already exist. If none exists, stop and report that gap.
+- An unattended later run continues only when a saved style range already exists. If a previous video exists, its saved brief and prompt must also exist. If none exists, stop and report that gap.
 
 ## Approvals
 
