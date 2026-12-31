@@ -26,6 +26,7 @@ Add a new permutation by adding a new subdirectory. Do not change an existing sk
 | Workflow | Sequence | Completion |
 |----------|----------|------------|
 | [`research-to-social-listing`](research-to-social-listing/WORKFLOW.md) | Research a product idea, create a listing, generate one promotional video, publish it | Listing read-back and confirmed social publication |
+| [`listings-to-social`](listings-to-social/WORKFLOW.md) | Read existing shop listings, generate one promotional video for each, publish every video | Each selected listing has a confirmed social publication |
 
 ## Run rules
 
