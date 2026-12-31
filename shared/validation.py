@@ -268,6 +268,12 @@ def check_creative_brief(
     if brief["style"]["hook_type"] not in hook_ids:
         raise ValueError("style.hook_type is not in the attention hook catalog.")
     for field, range_field in STYLE_RANGE_FIELDS.items():
+        if (
+            brief.get("contract_version") == "1.1"
+            and field in DISTANCE_STYLE_FACTORS
+            and field not in brief["style"]
+        ):
+            continue
         if field not in brief["style"] and range_field not in brief["style_range"]:
             continue
         if range_field not in brief["style_range"]:
