@@ -9,9 +9,10 @@ This workflow calls existing skills. It does not change them. It does not create
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
 | Connected shop and optional listing selection | The current listing set is read from the shop | Each selected listing has an ID, title, URL, shop URL, and image URLs |
-| One selected listing plus a complete creative brief for the current UTC day | One promotional video for that listing and day | Ready `media.json` whose subject is that listing |
-| A later generated video for the same listing | A new brief chosen from that listing's previous saved prompt and style | The new style is not the same as the previous saved style |
-| Ready media and a connected publication destination | One recorded publication per listing, destination, and day | Destination confirms publication for each selected listing |
+| One selected listing plus a complete creative brief | One promotional video for that listing | Ready `media.json` whose subject is that listing |
+| A new video for the same listing | A new brief chosen from that listing's previous saved prompt and style | The new style is not the same as the previous saved style |
+| A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
+| Ready media and a connected publication destination | One recorded publication for each generated video | Destination confirms publication for each selected listing |
 | No listings, or a missing skill, fact, approval, or credential | Stop at the affected listing or stage | Named gap; completed listings keep their artifacts |
 
 ## Required skills
@@ -24,7 +25,7 @@ This workflow calls existing skills. It does not change them. It does not create
 
 Use **`shop-orchestration`** for the run record.
 
-The `creative-<listing-id>` stage belongs to this workflow. It writes that listing's brief for the current UTC day from [`creative-variation.md`](../creative-variation.md).
+The `creative-<listing-id>` stage belongs to this workflow. It writes that listing's brief for the current generation from [`creative-variation.md`](../creative-variation.md).
 
 ## Inputs
 
@@ -38,17 +39,20 @@ Collect these before the matching stage. Do not invent product facts.
 
 ## Sequence
 
-1. Start or resume a run with campaign key `listings-to-social:<shop-id>:<stable-request-key>:<utc-date>`.
+1. Start or resume a run with campaign key `listings-to-social:<shop-id>:<stable-request-key>:<utc-date>`. For a manual request for another video on the same UTC day, use `listings-to-social:<shop-id>:<stable-request-key>:<utc-date>:manual:<manual-request-key>`.
 2. Invoke `etsy-store-connect`, confirm the shop, and read the existing listings. Record stage `shop` only after the listing read succeeds.
 3. If the shop has no selected listings, stop and report that gap.
 4. For each selected listing, in listing-ID order:
    1. Map `listing_id` to `subject.id`, `title` to `subject.name`, the listing URL to `subject.url`, the shop URL to `subject.collection_url`, and image URLs to `subject.media_urls`.
    2. Complete stage `creative-<listing-id>` before any video generation, following [`creative-variation.md`](../creative-variation.md):
-      1. If a saved creative brief for this listing and UTC day already exists, reuse that brief.
-      2. Otherwise look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
-      3. Write that listing's base `creative-brief.json` from the listing facts and style range.
-      4. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must differ from the previous saved style.
-      5. Record stage `creative-<listing-id>` only after the brief validates, including the previous-style check when a prior saved style exists.
+      1. If this is a retry of the same generation, reuse that generation's saved brief and style. Confirm it with `python3 shared/validation.py creative-brief <creative-brief.json> --retry-of <saved-creative-brief.json>`.
+      2. If the run is automated and this listing already has a video for the current UTC day, reuse that day's brief and video.
+      3. If the run is manual and a video already exists, start another video only when the user explicitly requests a new one.
+      4. When step 1 or step 2 reuses a saved brief, record stage `creative-<listing-id>` from that brief and skip a new style choice.
+      5. When a new video is being generated, look up this listing's previous saved style with `python3 shared/creative_style.py previous --subject <listing-id>`. Read only the saved brief and prompt. Do not open the previous video.
+      6. Write that listing's base `creative-brief.json` from the listing facts and style range.
+      7. Write a truthful opening line for the attention hook. If a previous saved style exists, choose the next style at random with `python3 shared/creative_style.py next`. The new style must differ from the previous saved style, including when the new video is on the same UTC day.
+      8. Record stage `creative-<listing-id>` only after the brief validates, including the previous-style check when a prior saved style exists.
    3. Invoke `ugc-higgsfield-generate` for that subject and confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Save the brief and prompt with `python3 shared/creative_style.py save`. Record stage `generation-<listing-id>` only after that listing's `media.json` is `ready` and the style record is saved.
    4. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication-<listing-id>` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 5. Finish the run as `completed` only after stage `shop` and every selected listing's creative, generation, and publication stages have succeeded.
@@ -58,20 +62,22 @@ Collect these before the matching stage. Do not invent product facts.
 - Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
 - Compare each listing only with that same listing's previous saved prompt and style.
 - Choose the next style at random so it is not the same as that previous saved style.
+- An unattended run keeps one video per selected listing and UTC day.
 - An unattended later run continues only when each selected listing already has a saved style range. If a previous video exists, its saved brief and prompt must also exist. If a listing lacks that record, stop that listing and report the gap.
+- A manual run may generate another new video only when the user explicitly requests that new video.
 
 ## Approvals
 
 - Ask before each paid video generation and each publication, unless a valid automation policy covers that action.
 - A request to run this workflow does not by itself authorize spend or publication.
-- After one requested video for a listing and day is viewable, keep that video. Follow the generation skill's retry rule.
+- After one requested video for a listing is viewable, keep that video. A retry uses the same brief and style. Follow the generation skill's retry rule.
 
 ## Resume
 
-Reuse a succeeded listing stage when its artifacts still exist and remain valid. Do not create a second video or publication for the same listing identity, destination, and UTC day.
+Reuse a succeeded listing stage when its artifacts still exist and remain valid. An automated run does not create a second video or publication for the same listing identity, destination, and UTC day. A manual run creates another video only when the user explicitly requests a new one.
 
 If one listing fails, keep the completed listings and continue only when the failure is isolated to that listing. Report every unfinished listing.
 
 ## Completion
 
-The workflow is complete only when every selected listing has a ready video and a confirmed social publication for that day. A scheduled post remains `waiting`.
+The workflow is complete only when every selected listing has a ready video and a confirmed social publication for the requested generation. A scheduled post remains `waiting`.

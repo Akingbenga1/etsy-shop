@@ -237,7 +237,11 @@ def attention_hook_ids() -> set[str]:
     return set(ids)
 
 
-def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
+def check_creative_brief(
+    brief: dict,
+    previous: dict | None = None,
+    retry_of: dict | None = None,
+) -> None:
     validate_contract("creative-brief", brief)
     hook_ids = attention_hook_ids()
     if brief["style"]["hook_type"] not in hook_ids:
@@ -248,16 +252,21 @@ def check_creative_brief(brief: dict, previous: dict | None = None) -> None:
             raise ValueError(f"style_range.{range_field} contains duplicate values.")
         if brief["style"][field] not in options:
             raise ValueError(f"style.{field} is outside style_range.{range_field}.")
+    if previous is not None and retry_of is not None:
+        raise ValueError("A creative brief check accepts either a previous brief or a retry brief.")
+    if retry_of is not None:
+        check_creative_brief(retry_of)
+        if brief["subject_id"] != retry_of["subject_id"]:
+            raise ValueError("A retry must describe the same subject.")
+        if brief["style"] != retry_of["style"]:
+            raise ValueError("A retry must reuse the same creative style.")
+        return
     if previous is None:
         return
 
     check_creative_brief(previous)
     if brief["subject_id"] != previous["subject_id"]:
         raise ValueError("Creative briefs must describe the same subject.")
-    if brief["period"] == previous["period"]:
-        if brief["style"] != previous["style"]:
-            raise ValueError("The same period must reuse that day's creative style.")
-        return
     if brief["period"] < previous["period"]:
         raise ValueError("Creative brief period is earlier than the previous brief.")
     if brief["style"]["hook_type"] == previous["style"]["hook_type"]:
@@ -333,13 +342,14 @@ def main() -> int:
     parser.add_argument("contract", help="Contract name, for example research-brief or publishable-media.")
     parser.add_argument("file", type=Path)
     parser.add_argument("--prepare-media", action="store_true", help="Inspect media, save a durable copy, and mark the manifest ready.")
-    parser.add_argument("--previous", type=Path, help="Previous creative brief used to verify a later period's style change.")
+    parser.add_argument("--previous", type=Path, help="Previous creative brief used to verify a new video's style change.")
+    parser.add_argument("--retry-of", type=Path, help="Saved creative brief that a retry must match.")
     args = parser.parse_args()
     try:
         value = read_json(args.file)
         if args.contract == "publishable-media":
-            if args.previous:
-                raise ValueError("--previous applies only to creative-brief.")
+            if args.previous or args.retry_of:
+                raise ValueError("--previous and --retry-of apply only to creative-brief.")
             if args.prepare_media:
                 check_media(value, args.file, prepare=True)
             elif value.get("verification", {}).get("status") == "ready":
@@ -350,12 +360,13 @@ def main() -> int:
             if args.prepare_media:
                 raise ValueError("--prepare-media applies only to publishable-media.")
             previous = read_json(args.previous) if args.previous else None
-            check_creative_brief(value, previous)
+            retry_of = read_json(args.retry_of) if args.retry_of else None
+            check_creative_brief(value, previous, retry_of)
         else:
             if args.prepare_media:
                 raise ValueError("--prepare-media applies only to publishable-media.")
-            if args.previous:
-                raise ValueError("--previous applies only to creative-brief.")
+            if args.previous or args.retry_of:
+                raise ValueError("--previous and --retry-of apply only to creative-brief.")
             validate_contract(args.contract, value)
         print(json.dumps({"valid": True, "contract": args.contract, "file": str(args.file)}))
         return 0

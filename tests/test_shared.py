@@ -294,7 +294,7 @@ class SharedTests(unittest.TestCase):
         brief.update(overrides)
         return brief
 
-    def test_creative_brief_requires_later_day_style_change(self):
+    def test_creative_brief_requires_new_video_style_change(self):
         from shared.validation import check_creative_brief
 
         first = self.creative_brief()
@@ -354,11 +354,30 @@ class SharedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_creative_brief(same_hook, first)
 
-        same_day = self.creative_brief(run_id="run-1b")
+        same_day = self.creative_brief(
+            run_id="run-1b",
+            style={
+                "hook_type": "thought_provoking_question",
+                "hook_line": "What would you wear this with?",
+                "gender": "man",
+                "appearance": "Black presenter with short hair",
+                "clothing": "plain cream sweater",
+                "environment": "A quiet studio",
+                "tone": "curious",
+                "body_language": "turns the piece toward the lens",
+                "shot_focus": "Show the finished piece",
+            },
+        )
         check_creative_brief(same_day, first)
-        same_day["style"] = {**first["style"], "tone": "curious"}
+        repeated_same_day = self.creative_brief(run_id="run-1c")
         with self.assertRaises(ValueError):
-            check_creative_brief(same_day, first)
+            check_creative_brief(repeated_same_day, first)
+
+        retry = self.creative_brief(run_id="run-1d")
+        check_creative_brief(retry, retry_of=first)
+        retry["style"] = {**first["style"], "tone": "curious"}
+        with self.assertRaises(ValueError):
+            check_creative_brief(retry, retry_of=first)
 
         outside_range = self.creative_brief()
         outside_range["style"] = {**first["style"], "environment": "A beach"}
@@ -373,7 +392,7 @@ class SharedTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_creative_brief(thin_range)
 
-    def test_creative_brief_cli_checks_previous_day(self):
+    def test_creative_brief_cli_checks_previous_video(self):
         first = self.file("first-brief.json", self.creative_brief())
         later = self.file("later-brief.json", self.creative_brief(
             run_id="run-2",
@@ -399,7 +418,7 @@ class SharedTests(unittest.TestCase):
         )
         self.assertEqual(valid.returncode, 0, valid.stderr)
 
-        repeated = self.file("repeated-brief.json", self.creative_brief(period="2030-01-02"))
+        repeated = self.file("repeated-brief.json", self.creative_brief(period="2030-01-01"))
         failed = subprocess.run(
             [sys.executable, str(ROOT / "shared" / "validation.py"), "creative-brief", repeated, "--previous", first],
             cwd=ROOT,
@@ -409,6 +428,16 @@ class SharedTests(unittest.TestCase):
         )
         self.assertEqual(failed.returncode, 1)
         self.assertIn("FAIL:", failed.stderr)
+
+        retry = self.file("retry-brief.json", self.creative_brief(run_id="run-retry"))
+        retry_ok = subprocess.run(
+            [sys.executable, str(ROOT / "shared" / "validation.py"), "creative-brief", retry, "--retry-of", first],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(retry_ok.returncode, 0, retry_ok.stderr)
 
     def test_creative_style_uses_saved_prompt_and_varies_randomly(self):
         from shared.creative_style import next_brief, previous_style, save_style
@@ -434,6 +463,12 @@ class SharedTests(unittest.TestCase):
         for field in ("gender", "appearance", "clothing", "environment", "tone", "body_language"):
             self.assertNotEqual(later["style"][field], first["style"][field])
 
+        same_day_base = self.creative_brief(run_id="run-3", period="2030-01-01")
+        same_day = next_brief(same_day_base, "Which finish should I show next?", previous)
+        self.assertNotEqual(same_day["style"]["hook_type"], first["style"]["hook_type"])
+        for field in ("gender", "appearance", "clothing", "environment", "tone", "body_language"):
+            self.assertNotEqual(same_day["style"][field], first["style"][field])
+
         with self.assertRaises(ValueError):
             next_brief(later_base, first["style"]["hook_line"], previous)
 
@@ -456,6 +491,9 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("body language", text.lower())
                 self.assertIn("saved", text.lower())
                 self.assertIn("random", text.lower())
+                self.assertIn("retry", text.lower())
+                self.assertIn("manual", text.lower())
+                self.assertIn("automated", text.lower())
             else:
                 self.assertIn("hook_type", text)
                 self.assertIn("appearance", text)
@@ -463,6 +501,8 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("body_language", text)
                 self.assertIn("saved prompt", text.lower())
                 self.assertIn("random", text.lower())
+                self.assertIn("retry", text.lower())
+                self.assertIn("same utc day", text.lower())
 
     def test_skill_links_and_json_files(self):
 

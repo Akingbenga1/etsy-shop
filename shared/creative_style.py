@@ -99,7 +99,7 @@ def saved_records(subject_id: str) -> list[dict]:
         record = record_from_payload(payload, path)
         if record and record["subject_id"] == subject_id:
             records.append(record)
-    records.sort(key=lambda item: (item["period"], item["saved_at"], item["mtime"]))
+    records.sort(key=lambda item: (item["saved_at"], item["mtime"], item["period"]))
     return records
 
 
@@ -144,8 +144,6 @@ def merged_range(previous: dict, base: dict) -> dict:
 
 def next_brief(base: dict, hook_line: str, previous: dict | None) -> dict:
     brief = json.loads(json.dumps(base))
-    if previous and previous.get("period") == brief.get("period"):
-        raise ValueError("This period already has a saved style. Reuse that saved brief.")
     previous_style = previous["style"] if previous else None
     hook_ids = sorted(attention_hook_ids())
     brief["style"]["hook_type"] = choose_different(
@@ -210,7 +208,7 @@ def save_style(run_id: str, brief: dict, prompt: str) -> Path:
     validate_contract("generation-style", record)
     directory = artifact_dir(run_id)
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"generation-style-{safe_id(brief['subject_id'])}.json"
+    path = directory / f"generation-style-{safe_id(brief['subject_id'])}-{safe_id(run_id)}.json"
     write_json(path, record)
     return path
 
