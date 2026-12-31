@@ -254,9 +254,45 @@ class SharedTests(unittest.TestCase):
         payload = json.loads(workflow.stdout)
         self.assertIn("path", payload)
 
+    def story_range(self):
+        return {
+            "storyline_types": [
+                "demonstration_discovery",
+                "mechanism_loop",
+                "problem_solution",
+                "buyer_question",
+                "observable_details",
+                "before_you_buy",
+                "guided_comparison",
+                "use_occasion",
+                "staged_reveal",
+                "gift_occasion",
+            ]
+        }
+
+    def first_story(self):
+        return {
+            "storyline_type": "demonstration_discovery",
+            "setup": "A buyer needs one clear look at the finished piece.",
+            "catchy_event": "The presenter lifts the piece into frame before the first line ends.",
+            "surprise": "The close view shows a making detail the wide shot hid.",
+            "proof": "The same detail stays visible while the presenter turns the piece.",
+            "close": "Shop the listing to choose this piece.",
+        }
+
+    def later_story(self):
+        return {
+            "storyline_type": "buyer_question",
+            "setup": "The opening asks which detail a buyer should check first.",
+            "catchy_event": "The presenter points to one real detail before naming the product.",
+            "surprise": "A second real detail appears only after the first check.",
+            "proof": "Both details stay in frame while the question is answered.",
+            "close": "Open the listing to make that choice.",
+        }
+
     def creative_brief(self, **overrides):
         brief = {
-            "contract_version": "1.2",
+            "contract_version": "1.3",
             "run_id": "run-1",
             "subject_id": "listing-1",
             "period": "2030-01-01",
@@ -300,12 +336,22 @@ class SharedTests(unittest.TestCase):
                 ],
                 "shot_focuses": ["Show the finished piece", "Show the making detail"],
             },
+            "story": self.first_story(),
+            "story_range": self.story_range(),
         }
         brief.update(overrides)
         return brief
 
-    def legacy_brief(self, **overrides):
+    def style_only_brief(self, **overrides):
         brief = self.creative_brief()
+        brief["contract_version"] = "1.2"
+        brief.pop("story")
+        brief.pop("story_range")
+        brief.update(overrides)
+        return brief
+
+    def legacy_brief(self, **overrides):
+        brief = self.style_only_brief()
         brief["contract_version"] = "1.1"
         for field in ("complexion", "wardrobe_type", "setting_type", "delivery"):
             brief["style"].pop(field)
@@ -346,8 +392,29 @@ class SharedTests(unittest.TestCase):
             run_id="run-2",
             period="2030-01-02",
             style=self.varied_style(),
+            story=self.later_story(),
         )
         check_creative_brief(later, first)
+
+        same_story = self.creative_brief(
+            run_id="run-2s",
+            period="2030-01-02",
+            style=self.varied_style(),
+        )
+        with self.assertRaises(ValueError):
+            check_creative_brief(same_story, first)
+
+        repeated_beat = self.creative_brief(
+            run_id="run-2b",
+            period="2030-01-02",
+            style=self.varied_style(),
+            story={
+                **self.later_story(),
+                "close": first["story"]["close"],
+            },
+        )
+        with self.assertRaises(ValueError):
+            check_creative_brief(repeated_beat, first)
 
         nearby = self.creative_brief(
             run_id="run-2b",
@@ -364,6 +431,10 @@ class SharedTests(unittest.TestCase):
         check_creative_brief(legacy)
         check_creative_brief(later, legacy)
 
+        previous_style_only = self.style_only_brief()
+        check_creative_brief(previous_style_only)
+        check_creative_brief(later, previous_style_only)
+
         hook_only = self.creative_brief(
             run_id="run-2",
             period="2030-01-02",
@@ -372,6 +443,7 @@ class SharedTests(unittest.TestCase):
                 "hook_type": "emotion_trigger",
                 "hook_line": "This piece still feels like a gift.",
             },
+            story=self.later_story(),
         )
         with self.assertRaises(ValueError):
             check_creative_brief(hook_only, first)
@@ -385,6 +457,7 @@ class SharedTests(unittest.TestCase):
                 "hook_line": "What would you wear this with?",
                 "environment": "A quiet studio",
             },
+            story=self.later_story(),
         )
         with self.assertRaises(ValueError):
             check_creative_brief(one_factor, first)
@@ -397,6 +470,7 @@ class SharedTests(unittest.TestCase):
                 "hook_type": first["style"]["hook_type"],
                 "hook_line": first["style"]["hook_line"],
             },
+            story=self.later_story(),
         )
         with self.assertRaises(ValueError):
             check_creative_brief(same_hook, first)
@@ -404,6 +478,7 @@ class SharedTests(unittest.TestCase):
         same_day = self.creative_brief(
             run_id="run-1b",
             style=self.varied_style(),
+            story=self.later_story(),
         )
         check_creative_brief(same_day, first)
         repeated_same_day = self.creative_brief(run_id="run-1c")
@@ -415,6 +490,23 @@ class SharedTests(unittest.TestCase):
         retry["style"] = {**first["style"], "tone": "curious"}
         with self.assertRaises(ValueError):
             check_creative_brief(retry, retry_of=first)
+        retry_story = self.creative_brief(run_id="run-1e")
+        retry_story["story"] = self.later_story()
+        with self.assertRaises(ValueError):
+            check_creative_brief(retry_story, retry_of=first)
+
+        thin_story = self.creative_brief()
+        thin_story["story_range"] = {"storyline_types": self.story_range()["storyline_types"][:5]}
+        with self.assertRaises(ValueError):
+            check_creative_brief(thin_story)
+
+        flat_story = self.creative_brief()
+        flat_story["story"] = {
+            **first["story"],
+            "surprise": first["story"]["catchy_event"],
+        }
+        with self.assertRaises(ValueError):
+            check_creative_brief(flat_story)
 
         outside_range = self.creative_brief()
         outside_range["style"] = {**first["style"], "environment": "A beach"}
@@ -448,6 +540,7 @@ class SharedTests(unittest.TestCase):
                 "hook_line": "Need a gift that still feels personal?",
                 "shot_focus": "Show the making detail",
             },
+            story=self.later_story(),
         ))
         valid = subprocess.run(
             [sys.executable, str(ROOT / "shared" / "validation.py"), "creative-brief", later, "--previous", first],
@@ -498,9 +591,13 @@ class SharedTests(unittest.TestCase):
         self.assertNotIn("previous.mp4", previous["path"])
 
         later_base = self.creative_brief(run_id="run-2", period="2030-01-02")
-        later = next_brief(later_base, "What name would you choose?", previous)
+        later = next_brief(later_base, "What name would you choose?", previous, self.later_story())
         self.assertNotEqual(later["style"]["hook_type"], first["style"]["hook_type"])
         self.assertNotEqual(later["style"]["hook_line"], first["style"]["hook_line"])
+        self.assertNotEqual(later["story"]["storyline_type"], first["story"]["storyline_type"])
+        self.assertEqual(previous["story"]["storyline_type"], first["story"]["storyline_type"])
+        for field in ("setup", "catchy_event", "surprise", "proof", "close"):
+            self.assertNotEqual(later["story"][field], first["story"][field])
         for field in (
             "gender", "appearance", "complexion", "clothing", "wardrobe_type",
             "environment", "setting_type", "tone", "delivery", "body_language",
@@ -508,7 +605,8 @@ class SharedTests(unittest.TestCase):
             self.assertNotEqual(later["style"][field], first["style"][field])
 
         same_day_base = self.creative_brief(run_id="run-3", period="2030-01-01")
-        same_day = next_brief(same_day_base, "Which finish should I show next?", previous)
+        same_day = next_brief(same_day_base, "Which finish should I show next?", previous, self.later_story())
+        self.assertNotEqual(same_day["story"]["storyline_type"], first["story"]["storyline_type"])
         self.assertNotEqual(same_day["style"]["hook_type"], first["style"]["hook_type"])
         for field in (
             "gender", "appearance", "complexion", "clothing", "wardrobe_type",
@@ -517,7 +615,7 @@ class SharedTests(unittest.TestCase):
             self.assertNotEqual(same_day["style"][field], first["style"][field])
 
         with self.assertRaises(ValueError):
-            next_brief(later_base, first["style"]["hook_line"], previous)
+            next_brief(later_base, first["style"]["hook_line"], previous, self.later_story())
 
         legacy = self.legacy_brief()
         legacy_prompt = self.base / "legacy-prompt.txt"
@@ -532,9 +630,11 @@ class SharedTests(unittest.TestCase):
             self.creative_brief(run_id="run-upgrade", period="2030-01-02"),
             "What name would you choose next?",
             legacy_previous,
+            self.later_story(),
         )
-        self.assertEqual(upgraded["contract_version"], "1.2")
+        self.assertEqual(upgraded["contract_version"], "1.3")
         check_creative_brief(upgraded, legacy)
+        self.assertIn(upgraded["story"]["storyline_type"], upgraded["story_range"]["storyline_types"])
         for field in ("complexion", "wardrobe_type", "setting_type", "delivery"):
             self.assertIn(field, upgraded["style"])
 
@@ -559,6 +659,8 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("setting", text.lower())
                 self.assertIn("delivery", text.lower())
                 self.assertIn("body language", text.lower())
+                self.assertIn("storyline", text.lower())
+                self.assertIn("surprise", text.lower())
                 self.assertIn("saved", text.lower())
                 self.assertIn("random", text.lower())
                 self.assertIn("retry", text.lower())
@@ -573,6 +675,9 @@ class SharedTests(unittest.TestCase):
                 self.assertIn("delivery", text)
                 self.assertIn("environment", text)
                 self.assertIn("body_language", text)
+                self.assertIn("storyline", text.lower())
+                self.assertIn("catchy_event", text)
+                self.assertIn("surprise", text.lower())
                 self.assertIn("saved prompt", text.lower())
                 self.assertIn("random", text.lower())
                 self.assertIn("retry", text.lower())

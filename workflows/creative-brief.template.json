@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.2",
+  "contract_version": "1.3",
   "run_id": "",
   "subject_id": "",
   "period": "",
@@ -34,5 +34,16 @@
     "deliveries": [],
     "body_languages": [],
     "shot_focuses": []
+  },
+  "story": {
+    "storyline_type": "demonstration_discovery",
+    "setup": "",
+    "catchy_event": "",
+    "surprise": "",
+    "proof": "",
+    "close": ""
+  },
+  "story_range": {
+    "storyline_types": []
   }
 }
