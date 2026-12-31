@@ -1,0 +1,24 @@
+{
+  "contract_version": "1.0",
+  "run_id": "",
+  "subject_id": "",
+  "period": "",
+  "creative_source": "listing",
+  "product_name": "",
+  "call_to_action": "",
+  "duration_seconds": 15,
+  "style": {
+    "hook_type": "sneak_peek",
+    "hook_line": "",
+    "presenter": "",
+    "setting": "",
+    "tone": "",
+    "shot_focus": ""
+  },
+  "style_range": {
+    "presenters": [],
+    "settings": [],
+    "tones": [],
+    "shot_focuses": []
+  }
+}

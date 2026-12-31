@@ -11,6 +11,7 @@ This workflow calls existing skills. It does not change them. It does not start 
 | Shop connection, seller product facts, and photos of the finished product | One new listing for that product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
 | Confirmed listing plus a chosen creative source | One confirmed video brief before any video spend | Saved creative brief from the listing or from the seller interview |
 | Confirmed listing, creative brief, and the current UTC day | One new promotional video for that listing and day | Ready `media.json` for the listing subject |
+| A later UTC day for the same product | A new brief whose style differs from the previous day's brief | Hook type and at least one other style factor differ |
 | Ready media and a connected publication destination | One recorded publication for that day | Destination confirms publication |
 | Missing skill, fact, photo, creative choice, approval, or credential | Stop at the affected stage | Named gap; completed artifacts kept |
 
@@ -25,7 +26,7 @@ This workflow calls existing skills. It does not change them. It does not start 
 
 Use **`shop-orchestration`** for the run record. If `etsy-listing-create` is not present in `.cursor/skills/`, stop and report that gap.
 
-The `creative` stage belongs to this workflow. It reads the confirmed listing or interviews the seller, then saves the brief used by generation.
+The `creative` stage belongs to this workflow. It reads the confirmed listing or interviews the seller, then saves the day's brief used by generation.
 
 ## Inputs
 
@@ -38,6 +39,7 @@ Collect these before the matching stage. Do not invent product facts.
 - Shipping and processing profile when the listing should go live
 - Creative source: listing ideas, or a seller style interview
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
+- Style range for presenter, setting, tone, and shot focus
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 Use the seller's photos for the listing. Generate a listing image only when the seller asks for one.
@@ -49,28 +51,38 @@ Use the seller's photos for the listing. Generate a listing image only when the 
 3. Look for a verified listing already created for this product key in an earlier run. If it exists and still reads back, reuse it and mark stage `listing` succeeded.
 4. If no listing exists, collect the seller facts and photos, then invoke `etsy-listing-create`. Record stage `listing` only after the listing is read back.
 5. Map the listing to the media subject: listing ID, title, listing URL, shop URL, and image URLs.
-6. Complete the creative stage before any video generation:
-   1. If a saved creative brief for this product key already exists and the seller has not asked to change it, reuse that brief.
-   2. Otherwise ask the seller: take video ideas from this listing, or tell the style for this promotion.
+6. Complete the creative stage before any video generation, following [`creative-variation.md`](../creative-variation.md):
+   1. If a saved creative brief for this product key and UTC day already exists, reuse that brief.
+   2. If no style range exists yet, ask the seller: take video ideas from this listing, or tell the style for this promotion.
    3. If the seller chooses the listing, read the listing title, description, photos, and other listing facts. Offer a short set of video ideas taken only from that listing. Wait for the seller to confirm or edit one idea.
    4. If the seller chooses to give the style, interview the seller for the video look, who appears, the opening line, the tone, what the video must show, the call to action, and the duration.
-   5. Save `creative-brief.json` with the product key, creative source, and confirmed brief fields. Record stage `creative` only after that brief is complete.
+   5. On the first day, choose a truthful attention hook and fill every style factor from the confirmed source.
+   6. On a later day, keep the saved style range unless the seller asks to change it. Change the hook type and at least one other style factor from the previous day's brief.
+   7. Save `creative-brief.json` with the product key, creative source, period, style range, and confirmed style fields. Record stage `creative` only after that brief validates, including the previous-day check when a prior brief exists.
 7. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. Record stage `generation` only after `media.json` is `ready`.
 8. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 9. Finish the day's run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded.
 
 ## Creative choice
 
-- Ask the creative-source question after the listing is confirmed and before generation.
-- One confirmed source is enough. Do not start generation with an empty brief.
+- Ask the creative-source question after the listing is confirmed and before the first generation.
+- One confirmed source is enough to establish the style range. Do not start generation with an empty brief.
 - Listing ideas must come from the created listing. Do not copy another shop's listing or photos.
 - A wait for the creative choice, a listing idea, or interview answers is a normal pause.
-- An unattended daily run continues only when a saved creative brief for this product key already exists. If none exists, stop and report that gap.
+- An unattended daily run continues only when a saved style range and, after the first day, a previous brief for this product key already exist. If none exists, stop and report that gap.
+
+## Creative variation
+
+- Follow [`creative-variation.md`](../creative-variation.md) on every day this workflow generates a video.
+- The attention hook is one style factor. Also vary presenter, setting, tone, or shot focus on a later day.
+- Manual and automated runs use the same later-day rule.
+- Reuse the same listing. Do not reuse the previous day's full style.
 
 ## Daily runs
 
 - Each UTC day uses its own campaign key, so that day gets one new video and one new publication.
-- Reuse the same listing and, unless the seller asks for a change, the same creative brief.
+- Reuse the same listing and, unless the seller asks for a change, the same style range.
+- Write a new creative brief for each new UTC day.
 - Do not create a second listing for the same product key.
 - Do not create a schedule unless the seller requests one.
 
