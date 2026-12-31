@@ -14,7 +14,7 @@ from pathlib import Path
 from oauth_pkce import generate
 from oauth_store import API_BASE, api_key_header, config, load_credentials, token_request
 from shared import credentials
-from shared.http import request_json
+from shared.http_client import request_json
 from shared.storage import read_json, write_json
 import urllib.request
 

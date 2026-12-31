@@ -17,7 +17,7 @@ from oauth_store import (
     parse_expires_at,
     refresh_and_persist,
 )
-from shared.http import RequestError, request_json
+from shared.http_client import RequestError, request_json
 
 
 def api_get(path: str, api_key: str, token: str, shared_secret: str = "") -> dict:

@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from oauth_store import API_BASE, access_token_needs_refresh, api_key_header, load_credentials
 from shared import workflow
-from shared.http import RequestError, request_json
+from shared.http_client import RequestError, request_json
 from shared.storage import now, state_root, write_json
 from shared.validation import validate_contract
 from verify_connection import Client

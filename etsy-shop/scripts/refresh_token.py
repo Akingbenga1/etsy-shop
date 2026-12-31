@@ -15,7 +15,7 @@ from oauth_store import (
     refresh_and_persist,
     seconds_until_refresh,
 )
-from shared.http import RequestError
+from shared.http_client import RequestError
 
 
 def _fail_refresh(exc: Exception) -> int:
