@@ -9,7 +9,9 @@ This directory holds named workflows. Each workflow combines existing skills in 
 | A workflow name plus that workflow's required inputs | The listed skills run in order, using their own contracts | Each stage artifact is saved on the run, and the workflow's completion check passes |
 | A missing skill, credential, approval, or handoff | The run stops at that stage | A named gap, with earlier artifacts preserved |
 | A repeated run with the same campaign key | Completed stages are reused | No duplicate listing, generation, or publication |
-| A later generated promotional video for the same subject | The new brief is chosen from the previous saved prompt and style | The new style is not the same as the previous saved style, and the previous video is not opened |
+| A new promotional video for the same subject | The new brief is chosen from the previous saved prompt and style | The new style is not the same as the previous saved style, and the previous video is not opened |
+| A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
+| An automated run after that subject already has a video for the current UTC day | The day's video is reused | One automated video for that subject and day |
 
 ## Layout
 
@@ -41,7 +43,7 @@ Every workflow that generates a promotional video follows [`creative-variation.m
 1. Read the chosen `WORKFLOW.md` and invoke only the skills it names.
 2. Use **`shop-orchestration`** for the run ID, approvals, and duplicate prevention.
 3. Pass validated handoffs between stages. Do not copy incidental tool output.
-4. Save each generation's brief and prompt. Before a later video, read that saved style and choose a different random style before any video spend.
+4. Save each generation's brief and prompt. Before a new video, read that saved style and choose a different random style before any video spend. A retry reuses the same style. An automated run keeps one video per subject and UTC day.
 5. Interactive runs still need explicit approval for paid generation, listing writes, and publication.
 6. An unattended run needs a user-approved time-limited policy and a schedule the user requested.
 7. Finish only when the workflow's completion check passes.

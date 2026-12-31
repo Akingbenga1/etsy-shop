@@ -1,15 +1,17 @@
 # Creative variation
 
-Every workflow that generates a promotional video uses this rule. Skills stay unchanged. The workflow writes the brief, saves the generation prompt, and the next run reads those saved records before choosing a new style.
+Every workflow that generates a promotional video uses this rule. Skills stay unchanged. The workflow writes the brief, saves the generation prompt, and the next new video reads those saved records before choosing a new style.
 
 ## Capability contract
 
 | Input | Guarantee | Observable outcome |
 |-------|-----------|-------------------|
 | Subject, product facts, and a first creative source | One complete brief and one saved generation record | Saved brief, prompt, and style for that subject |
-| A later generated video for the same subject | The new style is chosen from the previous saved prompt and brief | The new style is not the same as the previous saved style |
+| A new video for the same subject | The new style is chosen from the previous saved prompt and brief | The new style is not the same as the previous saved style |
 | Saved records from earlier workflow or skill runs | Those records are the only source of the previous style | The previous video file is not opened or watched |
-| The same UTC day and subject after a video already exists | The saved brief and prompt for that day are reused | No second video for that day |
+| A retry of the same generation | The confirmed brief and style for that generation are reused | The retry keeps the same style |
+| An automated run after that subject already has a video for the current UTC day | The day's saved brief, video, and publication are reused | One automated video for that subject and day |
+| A manual request for another video after one already exists | A new generation starts only when the user asks for it | The new video uses a different saved-style variation |
 | A style change that would invent product facts, or a range with no unused value | Stop before video spend | Named gap; earlier artifacts kept |
 
 ## Style factors
@@ -46,32 +48,40 @@ After every workflow or skill run that prepares a promotional video, save the br
 python3 shared/creative_style.py save --run <run-id> --brief <creative-brief.json> --prompt <prompt-file>
 ```
 
-That saved record is the style history for later runs.
+That saved record is the style history for later generations. `period` records the UTC day. The previous style is the latest saved record for that subject.
 
 ## Choose the next style
 
-1. Look up the previous saved style for the same subject:
+1. If this is a retry of the same generation, reuse that generation's saved brief and style. Confirm it with:
+
+```bash
+python3 shared/validation.py creative-brief <creative-brief.json> --retry-of <saved-creative-brief.json>
+```
+
+2. If the run is automated and this subject already has a video for the current UTC day, reuse that day's brief and video.
+3. If the run is manual and a video already exists, start another video only when the user explicitly requests a new one.
+4. Look up the previous saved style for the same subject:
 
 ```bash
 python3 shared/creative_style.py previous --subject <subject-id>
 ```
 
-2. Read only the saved brief and prompt. Do not open, watch, or re-describe the previous video to recover its style.
-3. If no saved style exists, choose the first style from the confirmed range and write a truthful opening line.
-4. If a saved style exists, write a new truthful opening line, then choose the next style at random from values that differ from that saved style:
+5. Read only the saved brief and prompt. Do not open, watch, or re-describe the previous video to recover its style.
+6. If no saved style exists, choose the first style from the confirmed range and write a truthful opening line.
+7. If a saved style exists, write a new truthful opening line, then choose the next style at random from values that differ from that saved style. Do this for every new video, including a second video on the same UTC day:
 
 ```bash
 python3 shared/creative_style.py next --subject <subject-id> --base <creative-brief.json> --hook-line <new-opening-line> --out <creative-brief.json>
 ```
 
-5. The random choice changes the hook type, gender, appearance, clothing, environment, tone, and body language. Shot focus also changes when the range has another truthful option.
-6. Confirm the new brief against the previous saved brief before any video spend:
+8. The random choice changes the hook type, gender, appearance, clothing, environment, tone, and body language. Shot focus also changes when the range has another truthful option.
+9. Confirm the new brief against the previous saved brief before any video spend:
 
 ```bash
 python3 shared/validation.py creative-brief <creative-brief.json> --previous <previous-creative-brief.json>
 ```
 
-7. Generate from the confirmed brief, then save the new prompt and style.
+10. Generate from the confirmed brief, then save the new prompt and style.
 
 ## Generation handoff
 
@@ -82,6 +92,9 @@ python3 shared/validation.py creative-brief <creative-brief.json> --previous <pr
 ## Manual and automated runs
 
 - A manual run may show the randomly chosen variation and wait for the seller to confirm or edit it.
+- A manual run may generate another new video only when the user explicitly requests that new video.
 - An automated run uses the saved previous style and the random next-style choice. It does not wait for a new interview when a saved range already exists.
+- An automated run keeps one video per subject and UTC day.
+- A retry uses the same brief and style as the generation it retries.
 - If no truthful unused value remains, stop and report that gap.
-- After that day's first viewable video exists, keep that video. Follow the generation skill's retry rule.
+- After a requested video is viewable, keep that video. Follow the generation skill's retry rule.
