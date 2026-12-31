@@ -10,7 +10,7 @@ This workflow calls existing skills. It does not change them.
 |-------|-----------|-------------------|
 | Shop connection, research topic, and the listing facts the user confirms | One new listing for that product identity | Listing ID, URL, state, and image count confirmed by reading the listing back |
 | Confirmed listing plus a complete creative brief for the current UTC day | One promotional video for that listing and day | Ready `media.json` for the listing subject |
-| A later UTC day that generates another video for the same listing | A new brief whose style differs from the previous day's brief | Hook type and at least one other style factor differ |
+| A later UTC day that generates another video for the same listing | A new brief whose style differs from the previous day's brief | Hook type, gender, appearance, clothing, environment, tone, and body language differ |
 | Ready media and a connected publication destination | One recorded publication for that day | Destination confirms publication |
 | Missing skill, fact, approval, or credential | Stop at the affected stage | Named gap; completed artifacts kept |
 
@@ -37,7 +37,7 @@ Collect these before the matching stage. Do not invent product facts.
 - Selected recommendation and confirmed product facts: title basis, materials, colors, personalization, price, quantity, and whether the listing stays a draft or goes live
 - Listing image: an uploaded image, or a complete image brief for generation
 - Video choices required by `ugc-higgsfield-generate`, including duration and creator
-- Style range for presenter, setting, tone, and shot focus
+- Style range for gender, appearance, clothing, environment, tone, body language, and shot focus
 - Publication destination and caption facts required by `tiktok-ads-upload`
 
 ## Sequence
@@ -53,16 +53,16 @@ Collect these before the matching stage. Do not invent product facts.
    1. If a saved creative brief for this listing and UTC day already exists, reuse that brief.
    2. Otherwise write `creative-brief.json` for this listing and day. Use the listing, and the research brief when it exists, as the fact source.
    3. On the first day, choose a truthful attention hook and fill every style factor.
-   4. On a later day, change the hook type and at least one other style factor from the previous day's brief.
+   4. On a later day, change the hook type, gender, appearance, clothing, environment, tone, and body language from the previous day's brief.
    5. Record stage `creative` only after the brief validates, including the previous-day check when a prior brief exists.
-9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. Record stage `generation` only after `media.json` is `ready`.
+9. Invoke `ugc-higgsfield-generate` for the listing subject and the confirmed creative brief. The generation prompt and character reference must match that brief's gender, appearance, clothing, environment, tone, and body language. Record stage `generation` only after `media.json` is `ready`.
 10. Invoke `tiktok-ads-upload` with that manifest. Record stage `publication` as `waiting` while the post is scheduled, and as `succeeded` only after the destination confirms publication.
 11. Finish the day's run as `completed` only after stages `shop`, `listing`, `creative`, `generation`, and `publication` have succeeded. Stage `research` must also have succeeded on the first listing run.
 
 ## Creative variation
 
 - Follow [`creative-variation.md`](../creative-variation.md) for every promotional video this workflow generates.
-- The attention hook is one style factor. Also vary presenter, setting, tone, or shot focus on a later day.
+- The attention hook is one style factor. Also vary gender, appearance, clothing, environment, tone, and body language on a later day.
 - A later day reuses the same listing. It does not create a second listing for the same request key.
 - An unattended later-day run continues only when a saved style range and previous brief already exist. If none exists, stop and report that gap.
 

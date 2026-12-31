@@ -9,7 +9,7 @@ This directory holds named workflows. Each workflow combines existing skills in 
 | A workflow name plus that workflow's required inputs | The listed skills run in order, using their own contracts | Each stage artifact is saved on the run, and the workflow's completion check passes |
 | A missing skill, credential, approval, or handoff | The run stops at that stage | A named gap, with earlier artifacts preserved |
 | A repeated run with the same campaign key | Completed stages are reused | No duplicate listing, generation, or publication |
-| A later UTC day that generates another promotional video for the same subject | The new brief changes style from the previous day | Hook type and at least one other style factor differ, confirmed by the creative-brief check |
+| A later UTC day that generates another promotional video for the same subject | The new brief changes style from the previous day | Hook type, gender, appearance, clothing, environment, tone, and body language differ, confirmed by the creative-brief check |
 
 ## Layout
 
@@ -34,7 +34,7 @@ Add a new permutation by adding a new subdirectory. Do not change an existing sk
 
 ## Creative variation
 
-Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). A later day's video for the same subject changes the attention hook and at least one other style factor, whether the run is manual or automated.
+Every workflow that generates a promotional video follows [`creative-variation.md`](creative-variation.md). A later day's video for the same subject changes the attention hook, gender, appearance, clothing, environment, tone, and body language, whether the run is manual or automated.
 
 ## Run rules
 
